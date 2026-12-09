@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -22,7 +23,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Цвета приложения
 val BgColor = Color(0xFF12121A)
 val SurfaceColor = Color(0xFF1E1E28)
 val PrimaryColor = Color(0xFF8B78E6)
@@ -192,7 +192,6 @@ fun ScheduleScreen() {
         Spacer(modifier = Modifier.height(80.dp))
     }
 
-    // Красивое окно добавления
     if (showDialog) {
         AlertDialog(
             onDismissRequest = { showDialog = false },
@@ -361,25 +360,31 @@ fun WidgetScreen() {
 // --- ЭКРАН НАСТРОЕК ---
 @Composable
 fun SettingsScreen() {
+    var showModeDialog by remember { mutableStateOf(false) }
+    var showThemeDialog by remember { mutableStateOf(false) }
+    
     Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
         Text("Настройки", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TextColor)
         Text("Всё управление приложением в одном месте", color = SubTextColor, fontSize = 14.sp)
         Spacer(modifier = Modifier.height(24.dp))
 
-        SettingItem("Режим обучения", "Школа · обычное расписание")
+        SettingItem("Режим обучения", "Школа · обычное расписание") { showModeDialog = true }
+        
         Spacer(modifier = Modifier.height(16.dp))
         Text("ВНЕШНИЙ ВИД", color = PrimaryColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(8.dp))
-        SettingItem("Оформление приложения", "Цвета, прозрачность, фон и анимации")
+        
+        SettingItem("Оформление приложения", "Цвета, прозрачность, фон и анимации") { showThemeDialog = true }
         Spacer(modifier = Modifier.height(8.dp))
-        SettingItem("Настройка виджета", "Цвет, стекло и размер текста")
+        SettingItem("Настройка виджета", "Цвет, стекло и размер текста") { }
         
         Spacer(modifier = Modifier.height(16.dp))
         Text("ДАННЫЕ И ОБНОВЛЕНИЯ", color = PrimaryColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(8.dp))
-        SettingItem("Экспорт уроков и настроек", "Сохранить расписание и оформление в JSON-файл")
+        
+        SettingItem("Экспорт уроков и настроек", "Сохранить расписание и оформление в JSON-файл") { }
         Spacer(modifier = Modifier.height(8.dp))
-        SettingItem("Импорт уроков и настроек", "Загрузить резервную копию из JSON-файла")
+        SettingItem("Импорт уроков и настроек", "Загрузить резервную копию из JSON-файла") { }
 
         Spacer(modifier = Modifier.height(32.dp))
         
@@ -392,14 +397,62 @@ fun SettingsScreen() {
         }
         Spacer(modifier = Modifier.height(80.dp))
     }
+
+    // Окно выбора режима обучения
+    if (showModeDialog) {
+        AlertDialog(
+            onDismissRequest = { showModeDialog = false },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = SurfaceColor,
+            title = { Text("Режим обучения", color = TextColor, fontWeight = FontWeight.Bold) },
+            text = { Text("Выбери, как будет отображаться расписание.", color = SubTextColor) },
+            confirmButton = {
+                TextButton(onClick = { showModeDialog = false }) {
+                    Text("Школа", color = PrimaryColor, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showModeDialog = false }) {
+                    Text("Колледж", color = PrimaryColor)
+                }
+            }
+        )
+    }
+
+    // Окно оформления
+    if (showThemeDialog) {
+        AlertDialog(
+            onDismissRequest = { showThemeDialog = false },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = SurfaceColor,
+            title = { Text("Оформление", color = TextColor, fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Text("Выбери акцентный цвет:", color = SubTextColor)
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        val colors = listOf(Color(0xFF8B78E6), Color(0xFF6BE6FF), Color(0xFF4CAF50), Color(0xFFFF9800), Color(0xFFE91E63))
+                        colors.forEach { color ->
+                            Box(modifier = Modifier.size(36.dp).clip(CircleShape).background(color).clickable { showThemeDialog = false })
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showThemeDialog = false }) {
+                    Text("Закрыть", color = PrimaryColor)
+                }
+            }
+        )
+    }
 }
 
 @Composable
-fun SettingItem(title: String, subtitle: String) {
+fun SettingItem(title: String, subtitle: String, onClick: () -> Unit) {
     Card(
         colors = CardDefaults.cardColors(containerColor = SurfaceColor),
         shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth().clickable { }
+        modifier = Modifier.fillMaxWidth().clickable { onClick() }
     ) {
         Row(
             modifier = Modifier.padding(16.dp),
