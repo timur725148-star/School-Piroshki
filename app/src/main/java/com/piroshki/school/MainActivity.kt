@@ -152,7 +152,6 @@ fun MainScreen(primaryColor: Color, bgColor: Color, surfaceColor: Color, onSetti
     }
 }
 
-// --- ЭКРАН РАСПИСАНИЯ ---
 @Composable
 fun ScheduleScreen(primaryColor: Color, surfaceColor: Color) {
     val context = LocalContext.current
@@ -282,7 +281,6 @@ fun ScheduleScreen(primaryColor: Color, surfaceColor: Color) {
     }
 }
 
-// --- ЭКРАН ОБЗОР ---
 @Composable
 fun OverviewScreen(primaryColor: Color, surfaceColor: Color) {
     Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
@@ -329,7 +327,6 @@ fun StatCard(value: String, label: String, surfaceColor: Color, modifier: Modifi
     }
 }
 
-// --- ЭКРАН ВИДЖЕТ ---
 @Composable
 fun WidgetScreen(primaryColor: Color, surfaceColor: Color) {
     val context = LocalContext.current
@@ -370,7 +367,6 @@ fun WidgetScreen(primaryColor: Color, surfaceColor: Color) {
     }
 }
 
-// --- ЭКРАН НАСТРОЕК ---
 @Composable
 fun SettingsScreen(primaryColor: Color, surfaceColor: Color, onSettingsChanged: (Color, String, Int, Int) -> Unit) {
     var showModeDialog by remember { mutableStateOf(false) }
