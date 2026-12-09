@@ -67,7 +67,6 @@ class MainActivity : ComponentActivity() {
             var appBgName by remember { mutableStateOf(prefs.getString("app_bg", "Ночной космос") ?: "Ночной космос") }
             var appTextSize by remember { mutableStateOf(prefs.getInt("app_text_size", 100) / 100f) }
             
-            // Достаем настройки из памяти
             var liquidGlass by remember { mutableStateOf(prefs.getBoolean("app_glass", true)) }
             var appOpacity by remember { mutableStateOf(if (liquidGlass) prefs.getInt("app_opacity", 80) / 100f else 1f) }
             var winterMode by remember { mutableStateOf(prefs.getBoolean("app_winter", false)) }
@@ -222,7 +221,6 @@ fun ScheduleScreen(primaryColor: Color, surfaceColor: Color, compactCards: Boole
         scope.launch { SchoolWidget().updateAll(context) }
     }
 
-    // Применяем настройки скругления и компактности
     val shape = when(cardRounding) {
         "Мягкое" -> RoundedCornerShape(12.dp)
         "Сильное" -> RoundedCornerShape(24.dp)
@@ -781,6 +779,11 @@ fun SettingsScreen(
                     scope.launch { SchoolWidget().updateAll(context) }
                     showWidgetSettingsDialog = false 
                 }) { Text("СОХРАНИТЬ", color = widgetColor, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showWidgetSettingsDialog = false }) {
+                    Text("ОТМЕНА", color = SubTextColor)
+                }
             }
         )
     }
