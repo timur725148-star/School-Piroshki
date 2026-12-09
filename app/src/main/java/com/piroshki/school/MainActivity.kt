@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -63,6 +64,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             val prefs = getSharedPreferences("piroshki_prefs", Context.MODE_PRIVATE)
             
+            // Проверка на подписку (по умолчанию false)
+            var isSubscribed by remember { mutableStateOf(prefs.getBoolean("is_subscribed", false)) }
+            
             var themeColor by remember { mutableStateOf(Color(prefs.getInt("theme_color", android.graphics.Color.parseColor("#8B78E6")))) }
             var appBgName by remember { mutableStateOf(prefs.getString("app_bg", "Ночной космос") ?: "Ночной космос") }
             var appTextSize by remember { mutableStateOf(prefs.getInt("app_text_size", 100) / 100f) }
@@ -73,24 +77,15 @@ class MainActivity : ComponentActivity() {
             var compactCards by remember { mutableStateOf(prefs.getBoolean("app_compact", false)) }
             var cardRounding by remember { mutableStateOf(prefs.getString("app_rounding", "Обычное") ?: "Обычное") }
 
-            val bgColor = if (winterMode) {
-                Color(0xFF0B1320)
-            } else {
-                when(appBgName) {
-                    "Холодный океан" -> Color(0xFF0F172A)
-                    "Фиолетовый сумрак" -> Color(0xFF1A0B2E)
-                    else -> Color(0xFF12121A)
-                }
+            val bgColor = if (winterMode) Color(0xFF0B1320) else when(appBgName) {
+                "Холодный океан" -> Color(0xFF0F172A)
+                "Фиолетовый сумрак" -> Color(0xFF1A0B2E)
+                else -> Color(0xFF12121A)
             }
-            
-            val baseSurface = if (winterMode) {
-                Color(0xFF1A2B3F)
-            } else {
-                when(appBgName) {
-                    "Холодный океан" -> Color(0xFF1E293B)
-                    "Фиолетовый сумрак" -> Color(0xFF2D1B4E)
-                    else -> Color(0xFF1E1E28)
-                }
+            val baseSurface = if (winterMode) Color(0xFF1A2B3F) else when(appBgName) {
+                "Холодный океан" -> Color(0xFF1E293B)
+                "Фиолетовый сумрак" -> Color(0xFF2D1B4E)
+                else -> Color(0xFF1E1E28)
             }
             val surfaceColor = baseSurface.copy(alpha = appOpacity)
 
@@ -102,41 +97,126 @@ class MainActivity : ComponentActivity() {
                         surface = surfaceColor
                     )
                 ) {
-                    MainScreen(
-                        primaryColor = themeColor, 
-                        bgColor = bgColor, 
-                        surfaceColor = surfaceColor,
-                        winterMode = winterMode,
-                        compactCards = compactCards,
-                        cardRounding = cardRounding,
-                        onSettingsChanged = { newColor, newBg, newSize, newGlass, newOpacity, newWinter, newCompact, newRounding ->
-                            themeColor = newColor
-                            appBgName = newBg
-                            appTextSize = newSize / 100f
-                            liquidGlass = newGlass
-                            appOpacity = if (newGlass) newOpacity / 100f else 1f
-                            winterMode = newWinter
-                            compactCards = newCompact
-                            cardRounding = newRounding
-                            
-                            prefs.edit()
-                                .putInt("theme_color", newColor.toArgb())
-                                .putString("app_bg", newBg)
-                                .putInt("app_text_size", newSize)
-                                .putBoolean("app_glass", newGlass)
-                                .putInt("app_opacity", newOpacity)
-                                .putBoolean("app_winter", newWinter)
-                                .putBoolean("app_compact", newCompact)
-                                .putString("app_rounding", newRounding)
-                                .apply()
-                        }
-                    )
+                    if (!isSubscribed) {
+                        // Экран подписки
+                        TelegramCheckScreen(
+                            bgColor = bgColor,
+                            primaryColor = themeColor,
+                            onSubscribed = {
+                                isSubscribed = true
+                                prefs.edit().putBoolean("is_subscribed", true).apply()
+                            }
+                        )
+                    } else {
+                        // Само приложение
+                        MainScreen(
+                            primaryColor = themeColor, 
+                            bgColor = bgColor, 
+                            surfaceColor = surfaceColor,
+                            winterMode = winterMode,
+                            compactCards = compactCards,
+                            cardRounding = cardRounding,
+                            onSettingsChanged = { newColor, newBg, newSize, newGlass, newOpacity, newWinter, newCompact, newRounding ->
+                                themeColor = newColor
+                                appBgName = newBg
+                                appTextSize = newSize / 100f
+                                liquidGlass = newGlass
+                                appOpacity = if (newGlass) newOpacity / 100f else 1f
+                                winterMode = newWinter
+                                compactCards = newCompact
+                                cardRounding = newRounding
+                                
+                                prefs.edit()
+                                    .putInt("theme_color", newColor.toArgb())
+                                    .putString("app_bg", newBg)
+                                    .putInt("app_text_size", newSize)
+                                    .putBoolean("app_glass", newGlass)
+                                    .putInt("app_opacity", newOpacity)
+                                    .putBoolean("app_winter", newWinter)
+                                    .putBoolean("app_compact", newCompact)
+                                    .putString("app_rounding", newRounding)
+                                    .apply()
+                            }
+                        )
+                    }
                 }
             }
         }
     }
 }
 
+// --- ЭКРАН ПРОВЕРКИ ПОДПИСКИ ---
+@Composable
+fun TelegramCheckScreen(bgColor: Color, primaryColor: Color, onSubscribed: () -> Unit) {
+    val context = LocalContext.current
+    Column(
+        modifier = Modifier.fillMaxSize().background(bgColor).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        // Иконка (можно заменить на свою картинку, если она лежит в drawable)
+        Icon(
+            imageVector = Icons.Filled.Send,
+            contentDescription = "Telegram",
+            modifier = Modifier.size(100.dp),
+            tint = Color(0xFF229ED9) // Цвет телеграма
+        )
+        
+        Spacer(modifier = Modifier.height(24.dp))
+        
+        Text(
+            text = "Добро пожаловать!",
+            fontSize = 28.sp,
+            fontWeight = FontWeight.Bold,
+            color = TextColor
+        )
+        
+        Spacer(modifier = Modifier.height(12.dp))
+        
+        Text(
+            text = "Чтобы получить доступ к School Piroshki, подпишись на наш Telegram-канал. Там мы публикуем обновления и полезные фишки.",
+            color = SubTextColor,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center
+        )
+        
+        Spacer(modifier = Modifier.height(24.dp))
+        
+        Text(
+            text = "@piroshkiwidget",
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF229ED9)
+        )
+        
+        Spacer(modifier = Modifier.height(40.dp))
+        
+        Button(
+            onClick = {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/piroshkiwidget"))
+                context.startActivity(intent)
+            },
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF229ED9)),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Text("Подписаться на канал", fontSize = 16.sp, color = Color.White)
+        }
+        
+        Spacer(modifier = Modifier.height(12.dp))
+        
+        OutlinedButton(
+            onClick = onSubscribed,
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, SubTextColor)
+        ) {
+            Text("Я подписался", fontSize = 16.sp, color = TextColor)
+        }
+    }
+}
+
+// --- ОСНОВНОЙ КОД ПРИЛОЖЕНИЯ ---
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(
@@ -448,14 +528,11 @@ fun SettingsScreen(
         Spacer(modifier = Modifier.height(8.dp))
         SettingItem("Импорт уроков и настроек", "Загрузить резервную копию из JSON-файла", primaryColor, surfaceColor) { showInfoDialog = true }
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(48.dp))
         
+        // ТУТ ТЕПЕРЬ ВЕРСИЯ ПРИЛОЖЕНИЯ (Создатель и спонсор убраны)
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Создатель: Левин Тимур", color = SubTextColor, fontSize = 14.sp)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text("Спонсор: Владимир Горелов", color = SubTextColor, fontSize = 14.sp)
-            }
+            Text("Версия 1.0.0", color = SubTextColor, fontSize = 12.sp)
         }
         Spacer(modifier = Modifier.height(80.dp))
     }
