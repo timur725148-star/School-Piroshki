@@ -67,16 +67,26 @@ class MainActivity : ComponentActivity() {
             var appBgName by remember { mutableStateOf(prefs.getString("app_bg", "Ночной космос") ?: "Ночной космос") }
             var appTextSize by remember { mutableStateOf(prefs.getInt("app_text_size", 100) / 100f) }
             var appOpacity by remember { mutableStateOf(prefs.getInt("app_opacity", 100) / 100f) }
+            var winterMode by remember { mutableStateOf(prefs.getBoolean("app_winter", false)) }
 
-            val bgColor = when(appBgName) {
-                "Холодный океан" -> Color(0xFF0F172A)
-                "Фиолетовый сумрак" -> Color(0xFF1A0B2E)
-                else -> Color(0xFF12121A)
+            val bgColor = if (winterMode) {
+                Color(0xFF0B1320) // Ледяной фон
+            } else {
+                when(appBgName) {
+                    "Холодный океан" -> Color(0xFF0F172A)
+                    "Фиолетовый сумрак" -> Color(0xFF1A0B2E)
+                    else -> Color(0xFF12121A)
+                }
             }
-            val baseSurface = when(appBgName) {
-                "Холодный океан" -> Color(0xFF1E293B)
-                "Фиолетовый сумрак" -> Color(0xFF2D1B4E)
-                else -> Color(0xFF1E1E28)
+            
+            val baseSurface = if (winterMode) {
+                Color(0xFF1A2B3F) // Ледяные карточки
+            } else {
+                when(appBgName) {
+                    "Холодный океан" -> Color(0xFF1E293B)
+                    "Фиолетовый сумрак" -> Color(0xFF2D1B4E)
+                    else -> Color(0xFF1E1E28)
+                }
             }
             val surfaceColor = baseSurface.copy(alpha = appOpacity)
 
@@ -92,17 +102,20 @@ class MainActivity : ComponentActivity() {
                         primaryColor = themeColor, 
                         bgColor = bgColor, 
                         surfaceColor = surfaceColor,
-                        onSettingsChanged = { newColor, newBg, newSize, newOpacity ->
+                        winterMode = winterMode,
+                        onSettingsChanged = { newColor, newBg, newSize, newOpacity, newWinter ->
                             themeColor = newColor
                             appBgName = newBg
                             appTextSize = newSize / 100f
                             appOpacity = newOpacity / 100f
+                            winterMode = newWinter
                             
                             prefs.edit()
                                 .putInt("theme_color", newColor.toArgb())
                                 .putString("app_bg", newBg)
                                 .putInt("app_text_size", newSize)
                                 .putInt("app_opacity", newOpacity)
+                                .putBoolean("app_winter", newWinter)
                                 .apply()
                         }
                     )
@@ -114,7 +127,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(primaryColor: Color, bgColor: Color, surfaceColor: Color, onSettingsChanged: (Color, String, Int, Int) -> Unit) {
+fun MainScreen(primaryColor: Color, bgColor: Color, surfaceColor: Color, winterMode: Boolean, onSettingsChanged: (Color, String, Int, Int, Boolean) -> Unit) {
     var selectedTab by remember { mutableStateOf(0) }
     val tabs = listOf("Расписание", "Обзор", "Виджет", "Настройки")
     val icons = listOf(Icons.Filled.DateRange, Icons.Filled.Star, Icons.Filled.Build, Icons.Filled.Settings)
@@ -146,7 +159,7 @@ fun MainScreen(primaryColor: Color, bgColor: Color, surfaceColor: Color, onSetti
                 0 -> ScheduleScreen(primaryColor, surfaceColor)
                 1 -> OverviewScreen(primaryColor, surfaceColor)
                 2 -> WidgetScreen(primaryColor, surfaceColor)
-                3 -> SettingsScreen(primaryColor, surfaceColor, onSettingsChanged)
+                3 -> SettingsScreen(primaryColor, surfaceColor, winterMode, onSettingsChanged)
             }
         }
     }
@@ -368,7 +381,7 @@ fun WidgetScreen(primaryColor: Color, surfaceColor: Color) {
 }
 
 @Composable
-fun SettingsScreen(primaryColor: Color, surfaceColor: Color, onSettingsChanged: (Color, String, Int, Int) -> Unit) {
+fun SettingsScreen(primaryColor: Color, surfaceColor: Color, winterMode: Boolean, onSettingsChanged: (Color, String, Int, Int, Boolean) -> Unit) {
     var showModeDialog by remember { mutableStateOf(false) }
     var showThemeDialog by remember { mutableStateOf(false) }
     var showWidgetSettingsDialog by remember { mutableStateOf(false) }
@@ -442,7 +455,7 @@ fun SettingsScreen(primaryColor: Color, surfaceColor: Color, onSettingsChanged: 
         var textSize by remember { mutableStateOf(prefs.getInt("app_text_size", 100).toFloat()) }
         var opacity by remember { mutableStateOf(prefs.getInt("app_opacity", 100).toFloat()) }
         
-        var winterMode by remember { mutableStateOf(prefs.getBoolean("app_winter", false)) }
+        var localWinterMode by remember { mutableStateOf(winterMode) }
         var liquidGlass by remember { mutableStateOf(prefs.getBoolean("app_glass", true)) }
         var animations by remember { mutableStateOf(prefs.getBoolean("app_animations", true)) }
         var cardRounding by remember { mutableStateOf("Обычное") }
@@ -511,7 +524,7 @@ fun SettingsScreen(primaryColor: Color, surfaceColor: Color, onSettingsChanged: 
                     Text("СЕЗОННОЕ ОФОРМЛЕНИЕ", color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                         Text("❄️ Зимний дизайн", color = TextColor)
-                        Switch(checked = winterMode, onCheckedChange = { winterMode = it }, colors = SwitchDefaults.colors(checkedThumbColor = primaryColor))
+                        Switch(checked = localWinterMode, onCheckedChange = { localWinterMode = it }, colors = SwitchDefaults.colors(checkedThumbColor = primaryColor))
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -569,7 +582,7 @@ fun SettingsScreen(primaryColor: Color, surfaceColor: Color, onSettingsChanged: 
             },
             confirmButton = {
                 TextButton(onClick = { 
-                    onSettingsChanged(pickedColor, appBg, textSize.toInt(), opacity.toInt())
+                    onSettingsChanged(pickedColor, appBg, textSize.toInt(), opacity.toInt(), localWinterMode)
                     showThemeDialog = false 
                 }) { Text("ПРИМЕНИТЬ", color = primaryColor, fontWeight = FontWeight.Bold) }
             },
@@ -596,12 +609,36 @@ fun SettingsScreen(primaryColor: Color, surfaceColor: Color, onSettingsChanged: 
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text("ПРЕДПРОСМОТР", color = SubTextColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
-                    Box(modifier = Modifier.fillMaxWidth().height(100.dp).clip(RoundedCornerShape(16.dp)).background(if (isGlass) widgetColor.copy(alpha = 0.8f) else widgetColor)) {
+                    Box(modifier = Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(16.dp)).background(if (isGlass) widgetColor.copy(alpha = 0.8f) else widgetColor)) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             if (showDate) Text("• SCHOOL WIDGET", color = Color.White.copy(alpha=0.8f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text("Математика", color = Color.White, fontSize = if(textSize == "Крупный") 18.sp else if(textSize == "Маленький") 14.sp else 16.sp, fontWeight = FontWeight.Bold)
-                            Text("08:30 — 09:15", color = Color.White, fontSize = if(textSize == "Крупный") 20.sp else if(textSize == "Маленький") 14.sp else 18.sp, fontWeight = FontWeight.Bold)
+                            Spacer(modifier = Modifier.height(6.dp))
+                            
+                            if (widgetType == "Следующий") {
+                                // Превью для одной колонки
+                                Text("СЛЕДУЮЩИЙ УРОК", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("Математика", color = Color.White, fontSize = if(textSize == "Крупный") 18.sp else if(textSize == "Маленький") 14.sp else 16.sp, fontWeight = FontWeight.Bold)
+                                Text("08:30 — 09:15", color = Color.White, fontSize = if(textSize == "Крупный") 20.sp else if(textSize == "Маленький") 14.sp else 18.sp, fontWeight = FontWeight.Bold)
+                            } else {
+                                // Превью для двух колонок
+                                Row {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("СЛЕДУЮЩИЙ УРОК", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        Text("Математика", color = Color.White, fontSize = if(textSize == "Крупный") 16.sp else if(textSize == "Маленький") 12.sp else 14.sp, fontWeight = FontWeight.Bold)
+                                        Text("08:30 — 09:15", color = Color.White, fontSize = if(textSize == "Крупный") 14.sp else if(textSize == "Маленький") 10.sp else 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    if (showNowNext) {
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("● СЕЙЧАС", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Text("Свободное время", color = Color.White, fontSize = if(textSize == "Крупный") 12.sp else if(textSize == "Маленький") 8.sp else 10.sp, fontWeight = FontWeight.Bold)
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            Text("ДАЛЬШЕ", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                            Text("Русский язык", color = Color.White, fontSize = if(textSize == "Крупный") 12.sp else if(textSize == "Маленький") 8.sp else 10.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
 
