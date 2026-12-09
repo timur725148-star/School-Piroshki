@@ -2,7 +2,6 @@ package com.piroshki.school
 
 import android.content.Context
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -25,23 +24,20 @@ class SchoolWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val prefs = context.getSharedPreferences("piroshki_prefs", Context.MODE_PRIVATE)
         
-        // Загружаем настройки виджета
         val widgetColorInt = prefs.getInt("widget_color", android.graphics.Color.parseColor("#2CF287"))
         val isGlass = prefs.getBoolean("widget_glass", true)
         val baseColor = Color(widgetColorInt)
-        // Если включено жидкое стекло, делаем цвет полупрозрачным
         val finalColor = if (isGlass) baseColor.copy(alpha = 0.85f) else baseColor
         
         val showDate = prefs.getBoolean("widget_show_date", true)
         val showNowNext = prefs.getBoolean("widget_show_now_next", true)
         val widgetTextSize = prefs.getString("widget_text_size", "Обычный") ?: "Обычный"
+        val widgetType = prefs.getString("widget_type", "Классический") ?: "Классический"
 
-        // Размеры шрифтов в зависимости от настроек
         val titleSize = if (widgetTextSize == "Крупный") 20.sp else if (widgetTextSize == "Маленький") 14.sp else 18.sp
         val timeSize = if (widgetTextSize == "Крупный") 22.sp else if (widgetTextSize == "Маленький") 14.sp else 16.sp
         val subSize = if (widgetTextSize == "Крупный") 14.sp else if (widgetTextSize == "Маленький") 10.sp else 12.sp
 
-        // Текущее время
         val now = Calendar.getInstance()
         val dayOfWeek = now.get(Calendar.DAY_OF_WEEK)
         val daysMap = mapOf(
@@ -54,7 +50,6 @@ class SchoolWidget : GlanceAppWidget() {
         val timeFormat = SimpleDateFormat("HH:mm", Locale("ru"))
         val topDate = dateFormat.format(now.time).uppercase() + " · " + timeFormat.format(now.time)
 
-        // Расписание
         val savedJson = prefs.getString("schedule_json", null)
         val weekSchedule: Map<String, List<List<String>>> = if (savedJson != null) {
             val type = object : TypeToken<Map<String, List<List<String>>>>() {}.type
@@ -99,7 +94,7 @@ class SchoolWidget : GlanceAppWidget() {
             Column(
                 modifier = GlanceModifier
                     .fillMaxSize()
-                    .background(finalColor) // Применяем сохраненный цвет и прозрачность
+                    .background(finalColor)
                     .padding(16.dp)
             ) {
                 if (showDate) {
@@ -110,9 +105,9 @@ class SchoolWidget : GlanceAppWidget() {
                     Spacer(modifier = GlanceModifier.height(12.dp))
                 }
                 
-                Row(modifier = GlanceModifier.fillMaxSize()) {
-                    // Левая колонка
-                    Column(modifier = GlanceModifier.defaultWeight()) {
+                // Вид "Следующий урок" (одна колонка)
+                if (widgetType == "Следующий") {
+                    Column(modifier = GlanceModifier.fillMaxSize()) {
                         Text(
                             text = if (statusText == "ИДЕТ УРОК") "СЕЙЧАС ИДЕТ" else "СЛЕДУЮЩИЙ УРОК",
                             style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold)
@@ -124,46 +119,69 @@ class SchoolWidget : GlanceAppWidget() {
                         )
                         Text(
                             text = if (statusText == "ИДЕТ УРОК") currentLessonTime else nextLessonTime,
-                            style = TextStyle(color = ColorProvider(Color.White.copy(alpha = 0.8f)), fontSize = subSize)
+                            style = TextStyle(color = ColorProvider(Color.White), fontSize = timeSize, fontWeight = FontWeight.Bold)
                         )
                         Spacer(modifier = GlanceModifier.height(8.dp))
                         Text(
                             text = statusText,
-                            style = TextStyle(color = ColorProvider(Color.White), fontSize = timeSize, fontWeight = FontWeight.Bold)
+                            style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold)
                         )
                     }
-
-                    if (showNowNext) {
-                        Spacer(modifier = GlanceModifier.width(16.dp))
-                        // Правая колонка
+                } else {
+                    // Вид "Классический" (две колонки)
+                    Row(modifier = GlanceModifier.fillMaxSize()) {
                         Column(modifier = GlanceModifier.defaultWeight()) {
                             Text(
-                                text = "● СЕЙЧАС",
+                                text = if (statusText == "ИДЕТ УРОК") "СЕЙЧАС ИДЕТ" else "СЛЕДУЮЩИЙ УРОК",
                                 style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold)
                             )
+                            Spacer(modifier = GlanceModifier.height(4.dp))
                             Text(
-                                text = currentLessonName,
-                                style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold)
+                                text = if (statusText == "ИДЕТ УРОК") currentLessonName else nextLessonName,
+                                style = TextStyle(color = ColorProvider(Color.White), fontSize = titleSize, fontWeight = FontWeight.Bold)
                             )
                             Text(
-                                text = currentLessonTime,
+                                text = if (statusText == "ИДЕТ УРОК") currentLessonTime else nextLessonTime,
                                 style = TextStyle(color = ColorProvider(Color.White.copy(alpha = 0.8f)), fontSize = subSize)
                             )
-                            
-                            Spacer(modifier = GlanceModifier.height(12.dp))
-                            
+                            Spacer(modifier = GlanceModifier.height(8.dp))
                             Text(
-                                text = "ДАЛЬШЕ",
-                                style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold)
+                                text = statusText,
+                                style = TextStyle(color = ColorProvider(Color.White), fontSize = timeSize, fontWeight = FontWeight.Bold)
                             )
-                            Text(
-                                text = nextLessonName,
-                                style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold)
-                            )
-                            Text(
-                                text = nextLessonTime,
-                                style = TextStyle(color = ColorProvider(Color.White.copy(alpha = 0.8f)), fontSize = subSize)
-                            )
+                        }
+
+                        if (showNowNext) {
+                            Spacer(modifier = GlanceModifier.width(16.dp))
+                            Column(modifier = GlanceModifier.defaultWeight()) {
+                                Text(
+                                    text = "● СЕЙЧАС",
+                                    style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold)
+                                )
+                                Text(
+                                    text = currentLessonName,
+                                    style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold)
+                                )
+                                Text(
+                                    text = currentLessonTime,
+                                    style = TextStyle(color = ColorProvider(Color.White.copy(alpha = 0.8f)), fontSize = subSize)
+                                )
+                                
+                                Spacer(modifier = GlanceModifier.height(12.dp))
+                                
+                                Text(
+                                    text = "ДАЛЬШЕ",
+                                    style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold)
+                                )
+                                Text(
+                                    text = nextLessonName,
+                                    style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold)
+                                )
+                                Text(
+                                    text = nextLessonTime,
+                                    style = TextStyle(color = ColorProvider(Color.White.copy(alpha = 0.8f)), fontSize = subSize)
+                                )
+                            }
                         }
                     }
                 }
