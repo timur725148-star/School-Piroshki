@@ -45,7 +45,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         
-        // УБИРАЕМ БЕЛУЮ ПОЛОСУ СНИЗУ (делаем системные панели темными)
         window.navigationBarColor = android.graphics.Color.parseColor("#12121A")
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         val insetsController = WindowCompat.getInsetsController(window, window.decorView)
@@ -525,14 +524,15 @@ fun SettingsScreen(primaryColor: Color, onColorChange: (Color) -> Unit) {
                                         val dist = sqrt(dx * dx + dy * dy)
                                         val radius = size.width / 2f
                                         
-                                        if (dist <= radius) {
+                                        // Ограничиваем только внешним кольцом (не пускаем в центр)
+                                        if (dist <= radius && dist >= radius * 0.5f) {
                                             val angle = atan2(dy, dx)
-                                            val degrees = Math.toDegrees(angle.toDouble()).toFloat()
-                                            val hue = (degrees + 360f) % 360f
+                                            var degrees = Math.toDegrees(angle.toDouble()).toFloat()
+                                            if (degrees < 0) degrees += 360f // Делаем угол от 0 до 360
                                             
-                                            pickedColor = Color.hsv(hue, 1f, 1f)
+                                            pickedColor = Color.hsv(degrees, 1f, 1f)
                                             
-                                            val clampedDist = dist.coerceAtMost(radius)
+                                            val clampedDist = dist.coerceIn(radius * 0.5f, radius)
                                             knobPos = Offset(center.x + clampedDist * cos(angle), center.y + clampedDist * sin(angle))
                                         }
                                     }
@@ -543,9 +543,10 @@ fun SettingsScreen(primaryColor: Color, onColorChange: (Color) -> Unit) {
                             val innerRadius = radius * 0.5f
                             val centerCircleRadius = radius * 0.35f
 
+                            // Рисуем спектр строго как в радуге
                             drawCircle(
                                 brush = Brush.sweepGradient(
-                                    listOf(Color.Red, Color.Magenta, Color.Blue, Color.Cyan, Color.Green, Color.Yellow, Color.Red)
+                                    listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
                                 )
                             )
                             drawCircle(color = Color(0xFF1E1E28), radius = innerRadius)
