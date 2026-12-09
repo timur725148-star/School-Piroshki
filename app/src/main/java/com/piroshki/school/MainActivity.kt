@@ -8,13 +8,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -98,9 +98,8 @@ fun MainScreen() {
 @Composable
 fun ScheduleScreen() {
     val days = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
-    var selectedDay by remember { mutableStateOf("Ср") } // По умолчанию открыта Среда
+    var selectedDay by remember { mutableStateOf("Ср") }
 
-    // ТВОЕ РАСПИСАНИЕ ПО ДНЯМ (можно менять прямо тут)
     val initialSchedule = mapOf(
         "Пн" to listOf(
             "13:00–13:40" to "Биология",
@@ -149,16 +148,15 @@ fun ScheduleScreen() {
         "Вс" to emptyList()
     )
 
-    // Делаем расписание изменяемым (чтобы можно было удалять и добавлять)
     val weekSchedule = remember {
         val map = mutableStateMapOf<String, SnapshotStateList<Pair<String, String>>>()
         initialSchedule.forEach { (day, lessons) ->
-            map[day] = mutableStateListOf(*lessons.toTypedArray())
+            map[day] = mutableStateListOf<Pair<String, String>>().apply { addAll(lessons) }
         }
         map
     }
 
-    val currentLessons = weekSchedule[selectedDay] ?: emptyList()
+    val currentLessons = weekSchedule[selectedDay] ?: emptyList<Pair<String, String>>()
 
     var showDialog by remember { mutableStateOf(false) }
     var newTime by remember { mutableStateOf("") }
@@ -170,7 +168,6 @@ fun ScheduleScreen() {
         
         Spacer(modifier = Modifier.height(16.dp))
         
-        // Карточка текущего дня
         Card(colors = CardDefaults.cardColors(containerColor = SurfaceColor), shape = RoundedCornerShape(16.dp)) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("ТВОЙ ШКОЛЬНЫЙ ДЕНЬ", color = PrimaryColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -181,7 +178,6 @@ fun ScheduleScreen() {
         
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Дни недели
         Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
             days.forEach { day ->
                 val isSelected = day == selectedDay
@@ -200,7 +196,6 @@ fun ScheduleScreen() {
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Кнопки
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
             Button(
                 onClick = { showDialog = true },
@@ -224,7 +219,6 @@ fun ScheduleScreen() {
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Список уроков на выбранный день
         if (currentLessons.isEmpty()) {
             Text("В этот день уроков нет", color = SubTextColor, modifier = Modifier.padding(16.dp))
         } else {
@@ -257,7 +251,6 @@ fun ScheduleScreen() {
         Spacer(modifier = Modifier.height(80.dp))
     }
 
-    // Окно добавления
     if (showDialog) {
         AlertDialog(
             onDismissRequest = { showDialog = false },
@@ -465,7 +458,6 @@ fun SettingsScreen() {
         Spacer(modifier = Modifier.height(80.dp))
     }
 
-    // Окно выбора режима обучения (Кружочки)
     if (showModeDialog) {
         AlertDialog(
             onDismissRequest = { showModeDialog = false },
@@ -515,7 +507,6 @@ fun SettingsScreen() {
         )
     }
 
-    // Окно оформления с ЦВЕТОВЫМ КРУГОМ
     if (showThemeDialog) {
         AlertDialog(
             onDismissRequest = { showThemeDialog = false },
