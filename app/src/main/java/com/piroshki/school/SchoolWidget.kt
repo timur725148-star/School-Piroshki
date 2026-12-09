@@ -105,8 +105,8 @@ class SchoolWidget : GlanceAppWidget() {
                     Spacer(modifier = GlanceModifier.height(12.dp))
                 }
                 
-                // Вид "Следующий урок" (одна колонка)
                 if (widgetType == "Следующий") {
+                    // Вид "Следующий урок" (одна колонка)
                     Column(modifier = GlanceModifier.fillMaxSize()) {
                         Text(
                             text = if (statusText == "ИДЕТ УРОК") "СЕЙЧАС ИДЕТ" else "СЛЕДУЮЩИЙ УРОК",
