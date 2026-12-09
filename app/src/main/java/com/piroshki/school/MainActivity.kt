@@ -4,11 +4,13 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -64,9 +66,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             val prefs = getSharedPreferences("piroshki_prefs", Context.MODE_PRIVATE)
             
-            // Проверка на подписку (по умолчанию false)
-            var isSubscribed by remember { mutableStateOf(prefs.getBoolean("is_subscribed", false)) }
-            
             var themeColor by remember { mutableStateOf(Color(prefs.getInt("theme_color", android.graphics.Color.parseColor("#8B78E6")))) }
             var appBgName by remember { mutableStateOf(prefs.getString("app_bg", "Ночной космос") ?: "Ночной космос") }
             var appTextSize by remember { mutableStateOf(prefs.getInt("app_text_size", 100) / 100f) }
@@ -76,153 +75,78 @@ class MainActivity : ComponentActivity() {
             var winterMode by remember { mutableStateOf(prefs.getBoolean("app_winter", false)) }
             var compactCards by remember { mutableStateOf(prefs.getBoolean("app_compact", false)) }
             var cardRounding by remember { mutableStateOf(prefs.getString("app_rounding", "Обычное") ?: "Обычное") }
+            var animationsEnabled by remember { mutableStateOf(prefs.getBoolean("app_animations", true)) }
 
-            val bgColor = if (winterMode) Color(0xFF0B1320) else when(appBgName) {
+            val targetBgColor = if (winterMode) Color(0xFF0B1320) else when(appBgName) {
                 "Холодный океан" -> Color(0xFF0F172A)
                 "Фиолетовый сумрак" -> Color(0xFF1A0B2E)
                 else -> Color(0xFF12121A)
             }
-            val baseSurface = if (winterMode) Color(0xFF1A2B3F) else when(appBgName) {
+            val targetBaseSurface = if (winterMode) Color(0xFF1A2B3F) else when(appBgName) {
                 "Холодный океан" -> Color(0xFF1E293B)
                 "Фиолетовый сумрак" -> Color(0xFF2D1B4E)
                 else -> Color(0xFF1E1E28)
             }
-            val surfaceColor = baseSurface.copy(alpha = appOpacity)
+            val targetSurfaceColor = targetBaseSurface.copy(alpha = appOpacity)
+
+            // Плавная смена цветов (если включены анимации)
+            val animDuration = if (animationsEnabled) 500 else 0
+            val bgColor by animateColorAsState(targetValue = targetBgColor, animationSpec = tween(animDuration), label = "BgColor")
+            val surfaceColor by animateColorAsState(targetValue = targetSurfaceColor, animationSpec = tween(animDuration), label = "SurfaceColor")
+            val primaryColor by animateColorAsState(targetValue = themeColor, animationSpec = tween(animDuration), label = "PrimaryColor")
 
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = appTextSize)) {
                 MaterialTheme(
                     colorScheme = darkColorScheme(
-                        primary = themeColor,
+                        primary = primaryColor,
                         background = bgColor,
                         surface = surfaceColor
                     )
                 ) {
-                    if (!isSubscribed) {
-                        // Экран подписки
-                        TelegramCheckScreen(
-                            bgColor = bgColor,
-                            primaryColor = themeColor,
-                            onSubscribed = {
-                                isSubscribed = true
-                                prefs.edit().putBoolean("is_subscribed", true).apply()
-                            }
-                        )
-                    } else {
-                        // Само приложение
-                        MainScreen(
-                            primaryColor = themeColor, 
-                            bgColor = bgColor, 
-                            surfaceColor = surfaceColor,
-                            winterMode = winterMode,
-                            compactCards = compactCards,
-                            cardRounding = cardRounding,
-                            onSettingsChanged = { newColor, newBg, newSize, newGlass, newOpacity, newWinter, newCompact, newRounding ->
-                                themeColor = newColor
-                                appBgName = newBg
-                                appTextSize = newSize / 100f
-                                liquidGlass = newGlass
-                                appOpacity = if (newGlass) newOpacity / 100f else 1f
-                                winterMode = newWinter
-                                compactCards = newCompact
-                                cardRounding = newRounding
-                                
-                                prefs.edit()
-                                    .putInt("theme_color", newColor.toArgb())
-                                    .putString("app_bg", newBg)
-                                    .putInt("app_text_size", newSize)
-                                    .putBoolean("app_glass", newGlass)
-                                    .putInt("app_opacity", newOpacity)
-                                    .putBoolean("app_winter", newWinter)
-                                    .putBoolean("app_compact", newCompact)
-                                    .putString("app_rounding", newRounding)
-                                    .apply()
-                            }
-                        )
-                    }
+                    MainScreen(
+                        primaryColor = primaryColor, 
+                        bgColor = bgColor,
+                        surfaceColor = surfaceColor,
+                        winterMode = winterMode,
+                        compactCards = compactCards,
+                        cardRounding = cardRounding,
+                        animationsEnabled = animationsEnabled,
+                        onSettingsChanged = { newColor, newBg, newSize, newGlass, newOpacity, newWinter, newCompact, newRounding, newAnimations ->
+                            themeColor = newColor
+                            appBgName = newBg
+                            appTextSize = newSize / 100f
+                            liquidGlass = newGlass
+                            appOpacity = if (newGlass) newOpacity / 100f else 1f
+                            winterMode = newWinter
+                            compactCards = newCompact
+                            cardRounding = newRounding
+                            animationsEnabled = newAnimations
+                            
+                            prefs.edit()
+                                .putInt("theme_color", newColor.toArgb())
+                                .putString("app_bg", newBg)
+                                .putInt("app_text_size", newSize)
+                                .putBoolean("app_glass", newGlass)
+                                .putInt("app_opacity", newOpacity)
+                                .putBoolean("app_winter", newWinter)
+                                .putBoolean("app_compact", newCompact)
+                                .putString("app_rounding", newRounding)
+                                .putBoolean("app_animations", newAnimations)
+                                .apply()
+                        }
+                    )
                 }
             }
         }
     }
 }
 
-// --- ЭКРАН ПРОВЕРКИ ПОДПИСКИ ---
-@Composable
-fun TelegramCheckScreen(bgColor: Color, primaryColor: Color, onSubscribed: () -> Unit) {
-    val context = LocalContext.current
-    Column(
-        modifier = Modifier.fillMaxSize().background(bgColor).padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        // Иконка (можно заменить на свою картинку, если она лежит в drawable)
-        Icon(
-            imageVector = Icons.Filled.Send,
-            contentDescription = "Telegram",
-            modifier = Modifier.size(100.dp),
-            tint = Color(0xFF229ED9) // Цвет телеграма
-        )
-        
-        Spacer(modifier = Modifier.height(24.dp))
-        
-        Text(
-            text = "Добро пожаловать!",
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Bold,
-            color = TextColor
-        )
-        
-        Spacer(modifier = Modifier.height(12.dp))
-        
-        Text(
-            text = "Чтобы получить доступ к School Piroshki, подпишись на наш Telegram-канал. Там мы публикуем обновления и полезные фишки.",
-            color = SubTextColor,
-            fontSize = 14.sp,
-            textAlign = TextAlign.Center
-        )
-        
-        Spacer(modifier = Modifier.height(24.dp))
-        
-        Text(
-            text = "@piroshkiwidget",
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color(0xFF229ED9)
-        )
-        
-        Spacer(modifier = Modifier.height(40.dp))
-        
-        Button(
-            onClick = {
-                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/piroshkiwidget"))
-                context.startActivity(intent)
-            },
-            modifier = Modifier.fillMaxWidth().height(50.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF229ED9)),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Text("Подписаться на канал", fontSize = 16.sp, color = Color.White)
-        }
-        
-        Spacer(modifier = Modifier.height(12.dp))
-        
-        OutlinedButton(
-            onClick = onSubscribed,
-            modifier = Modifier.fillMaxWidth().height(50.dp),
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, SubTextColor)
-        ) {
-            Text("Я подписался", fontSize = 16.sp, color = TextColor)
-        }
-    }
-}
-
-// --- ОСНОВНОЙ КОД ПРИЛОЖЕНИЯ ---
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(
     primaryColor: Color, bgColor: Color, surfaceColor: Color, 
-    winterMode: Boolean, compactCards: Boolean, cardRounding: String,
-    onSettingsChanged: (Color, String, Int, Boolean, Int, Boolean, Boolean, String) -> Unit
+    winterMode: Boolean, compactCards: Boolean, cardRounding: String, animationsEnabled: Boolean,
+    onSettingsChanged: (Color, String, Int, Boolean, Int, Boolean, Boolean, String, Boolean) -> Unit
 ) {
     var selectedTab by remember { mutableStateOf(0) }
     val tabs = listOf("Расписание", "Обзор", "Виджет", "Настройки")
@@ -251,11 +175,24 @@ fun MainScreen(
         }
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize().background(bgColor).padding(paddingValues)) {
-            when (selectedTab) {
-                0 -> ScheduleScreen(primaryColor, surfaceColor, compactCards, cardRounding)
-                1 -> OverviewScreen(primaryColor, surfaceColor, compactCards, cardRounding)
-                2 -> WidgetScreen(primaryColor, surfaceColor)
-                3 -> SettingsScreen(primaryColor, surfaceColor, winterMode, onSettingsChanged)
+            if (animationsEnabled) {
+                // Красивое переключение вкладок
+                Crossfade(targetState = selectedTab, animationSpec = tween(300), label = "TabTransition") { tab ->
+                    when (tab) {
+                        0 -> ScheduleScreen(primaryColor, surfaceColor, compactCards, cardRounding)
+                        1 -> OverviewScreen(primaryColor, surfaceColor, compactCards, cardRounding)
+                        2 -> WidgetScreen(primaryColor, surfaceColor)
+                        3 -> SettingsScreen(primaryColor, bgColor, surfaceColor, winterMode, animationsEnabled, onSettingsChanged)
+                    }
+                }
+            } else {
+                // Мгновенное переключение
+                when (selectedTab) {
+                    0 -> ScheduleScreen(primaryColor, surfaceColor, compactCards, cardRounding)
+                    1 -> OverviewScreen(primaryColor, surfaceColor, compactCards, cardRounding)
+                    2 -> WidgetScreen(primaryColor, surfaceColor)
+                    3 -> SettingsScreen(primaryColor, bgColor, surfaceColor, winterMode, animationsEnabled, onSettingsChanged)
+                }
             }
         }
     }
@@ -307,6 +244,7 @@ fun ScheduleScreen(primaryColor: Color, surfaceColor: Color, compactCards: Boole
         else -> RoundedCornerShape(16.dp)
     }
     val cardPadding = if (compactCards) 8.dp else 16.dp
+    val glassBorder = if (surfaceColor.alpha < 1f) BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)) else null
 
     val currentLessons = weekSchedule[selectedDay] ?: emptyList<Pair<String, String>>()
     var showDialog by remember { mutableStateOf(false) }
@@ -318,7 +256,7 @@ fun ScheduleScreen(primaryColor: Color, surfaceColor: Color, compactCards: Boole
         Text("Все занятия на одной странице", color = SubTextColor, fontSize = 14.sp)
         Spacer(modifier = Modifier.height(16.dp))
         
-        Card(colors = CardDefaults.cardColors(containerColor = surfaceColor), shape = shape) {
+        Card(colors = CardDefaults.cardColors(containerColor = surfaceColor), shape = shape, border = glassBorder) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("ТВОЙ ШКОЛЬНЫЙ ДЕНЬ", color = primaryColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text(fullDays[selectedDay] ?: selectedDay, color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -353,7 +291,12 @@ fun ScheduleScreen(primaryColor: Color, surfaceColor: Color, compactCards: Boole
             Text("В этот день уроков нет", color = SubTextColor, modifier = Modifier.padding(16.dp))
         } else {
             currentLessons.forEachIndexed { index, lesson ->
-                Card(colors = CardDefaults.cardColors(containerColor = surfaceColor), shape = shape, modifier = Modifier.fillMaxWidth().padding(bottom = if(compactCards) 6.dp else 12.dp)) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = surfaceColor), 
+                    shape = shape, 
+                    border = glassBorder,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = if(compactCards) 6.dp else 12.dp)
+                ) {
                     Row(modifier = Modifier.padding(cardPadding), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(modifier = Modifier.width(4.dp).height(if(compactCards) 30.dp else 40.dp).background(primaryColor, RoundedCornerShape(2.dp)))
@@ -407,6 +350,7 @@ fun OverviewScreen(primaryColor: Color, surfaceColor: Color, compactCards: Boole
         else -> RoundedCornerShape(16.dp)
     }
     val cardPadding = if (compactCards) 8.dp else 16.dp
+    val glassBorder = if (surfaceColor.alpha < 1f) BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)) else null
 
     Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
         Text("Обзор", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TextColor)
@@ -414,13 +358,13 @@ fun OverviewScreen(primaryColor: Color, surfaceColor: Color, compactCards: Boole
         Spacer(modifier = Modifier.height(24.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-            StatCard("33", "занятий", surfaceColor, shape, cardPadding, Modifier.weight(1f))
-            StatCard("22ч 0м", "учёбы", surfaceColor, shape, cardPadding, Modifier.weight(1f))
-            StatCard("7", "макс. за день", surfaceColor, shape, cardPadding, Modifier.weight(1f))
+            StatCard("33", "занятий", surfaceColor, shape, cardPadding, glassBorder, Modifier.weight(1f))
+            StatCard("22ч 0м", "учёбы", surfaceColor, shape, cardPadding, glassBorder, Modifier.weight(1f))
+            StatCard("7", "макс. за день", surfaceColor, shape, cardPadding, glassBorder, Modifier.weight(1f))
         }
         Spacer(modifier = Modifier.height(24.dp))
 
-        Card(colors = CardDefaults.cardColors(containerColor = surfaceColor), shape = shape) {
+        Card(colors = CardDefaults.cardColors(containerColor = surfaceColor), shape = shape, border = glassBorder) {
             Column(modifier = Modifier.padding(cardPadding)) {
                 Text("ЗАНЯТИЯ ПО ДНЯМ", color = primaryColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(12.dp))
@@ -443,8 +387,8 @@ fun OverviewScreen(primaryColor: Color, surfaceColor: Color, compactCards: Boole
 }
 
 @Composable
-fun StatCard(value: String, label: String, surfaceColor: Color, shape: RoundedCornerShape, padding: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
-    Card(colors = CardDefaults.cardColors(containerColor = surfaceColor), shape = shape, modifier = modifier) {
+fun StatCard(value: String, label: String, surfaceColor: Color, shape: RoundedCornerShape, padding: androidx.compose.ui.unit.Dp, border: BorderStroke?, modifier: Modifier = Modifier) {
+    Card(colors = CardDefaults.cardColors(containerColor = surfaceColor), shape = shape, border = border, modifier = modifier) {
         Column(modifier = Modifier.padding(padding)) {
             Text(value, color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Text(label, color = SubTextColor, fontSize = 12.sp)
@@ -496,8 +440,8 @@ fun WidgetScreen(primaryColor: Color, surfaceColor: Color) {
 // --- ЭКРАН НАСТРОЕК ---
 @Composable
 fun SettingsScreen(
-    primaryColor: Color, surfaceColor: Color, winterMode: Boolean, 
-    onSettingsChanged: (Color, String, Int, Boolean, Int, Boolean, Boolean, String) -> Unit
+    primaryColor: Color, bgColor: Color, surfaceColor: Color, winterMode: Boolean, animationsEnabled: Boolean,
+    onSettingsChanged: (Color, String, Int, Boolean, Int, Boolean, Boolean, String, Boolean) -> Unit
 ) {
     var showModeDialog by remember { mutableStateOf(false) }
     var showThemeDialog by remember { mutableStateOf(false) }
@@ -528,11 +472,14 @@ fun SettingsScreen(
         Spacer(modifier = Modifier.height(8.dp))
         SettingItem("Импорт уроков и настроек", "Загрузить резервную копию из JSON-файла", primaryColor, surfaceColor) { showInfoDialog = true }
 
-        Spacer(modifier = Modifier.height(48.dp))
+        Spacer(modifier = Modifier.height(32.dp))
         
-        // ТУТ ТЕПЕРЬ ВЕРСИЯ ПРИЛОЖЕНИЯ (Создатель и спонсор убраны)
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Text("Версия 1.0.0", color = SubTextColor, fontSize = 12.sp)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Создатель: Левин Тимур", color = SubTextColor, fontSize = 14.sp)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text("Спонсор: Владимир Горелов", color = SubTextColor, fontSize = 14.sp)
+            }
         }
         Spacer(modifier = Modifier.height(80.dp))
     }
@@ -571,7 +518,7 @@ fun SettingsScreen(
         var localGlass by remember { mutableStateOf(prefs.getBoolean("app_glass", true)) }
         var opacity by remember { mutableStateOf(prefs.getInt("app_opacity", 80).toFloat()) }
         var localWinterMode by remember { mutableStateOf(winterMode) }
-        var animations by remember { mutableStateOf(prefs.getBoolean("app_animations", true)) }
+        var localAnimations by remember { mutableStateOf(animationsEnabled) }
         var localCompactCards by remember { mutableStateOf(prefs.getBoolean("app_compact", false)) }
         var localCardRounding by remember { mutableStateOf(prefs.getString("app_rounding", "Обычное") ?: "Обычное") }
 
@@ -582,11 +529,27 @@ fun SettingsScreen(
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text("ПРЕДПРОСМОТР", color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(4.dp))
-                    Box(modifier = Modifier.fillMaxWidth().height(100.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF3A3A45))) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Text("SCHOOL WIDGET", color = SubTextColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            Text("Предпросмотр стекла", color = TextColor, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                            Text("Полупрозрачные карточки", color = SubTextColor, fontSize = 12.sp)
+                    
+                    val previewShape = when(localCardRounding) {
+                        "Мягкое" -> RoundedCornerShape(12.dp)
+                        "Сильное" -> RoundedCornerShape(24.dp)
+                        else -> RoundedCornerShape(16.dp)
+                    }
+                    val previewPadding = if (localCompactCards) 8.dp else 16.dp
+                    val previewSurface = surfaceColor.copy(alpha = if (localGlass) opacity / 100f else 1f)
+
+                    Box(modifier = Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(16.dp)).background(bgColor).padding(8.dp)) {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = previewSurface),
+                            shape = previewShape,
+                            border = if(localGlass) BorderStroke(1.dp, Color.White.copy(alpha = 0.3f)) else null,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            Column(modifier = Modifier.padding(previewPadding)) {
+                                Text("SCHOOL WIDGET", color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("Предпросмотр", color = TextColor, fontSize = if(localCompactCards) 14.sp else 16.sp, fontWeight = FontWeight.Bold)
+                                Text("Полупрозрачные карточки", color = SubTextColor, fontSize = if(localCompactCards) 10.sp else 12.sp)
+                            }
                         }
                     }
                     
@@ -671,7 +634,7 @@ fun SettingsScreen(
                     Text("АНИМАЦИИ", color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                         Text("Плавные переходы", color = TextColor)
-                        Switch(checked = animations, onCheckedChange = { animations = it }, colors = SwitchDefaults.colors(checkedThumbColor = primaryColor))
+                        Switch(checked = localAnimations, onCheckedChange = { localAnimations = it }, colors = SwitchDefaults.colors(checkedThumbColor = primaryColor))
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -696,7 +659,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { 
-                    onSettingsChanged(pickedColor, appBg, textSize.toInt(), localGlass, opacity.toInt(), localWinterMode, localCompactCards, localCardRounding)
+                    onSettingsChanged(pickedColor, appBg, textSize.toInt(), localGlass, opacity.toInt(), localWinterMode, localCompactCards, localCardRounding, localAnimations)
                     showThemeDialog = false 
                 }) { Text("ПРИМЕНИТЬ", color = primaryColor, fontWeight = FontWeight.Bold) }
             },
