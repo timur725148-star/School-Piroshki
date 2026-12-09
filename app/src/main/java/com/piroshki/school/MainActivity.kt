@@ -1,11 +1,13 @@
 package com.piroshki.school
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,14 +23,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
+import kotlin.math.*
 
-val BgColor = Color(0xFF12121A)
-val SurfaceColor = Color(0xFF1E1E28)
-val PrimaryColor = Color(0xFF8B78E6)
+var GlobalBgColor = Color(0xFF12121A)
+var GlobalSurfaceColor = Color(0xFF1E1E28)
+var GlobalPrimaryColor = Color(0xFF8B78E6)
 val TextColor = Color.White
 val SubTextColor = Color(0xFF9E9EA7)
 
@@ -36,14 +43,16 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
+            var themeColor by remember { mutableStateOf(GlobalPrimaryColor) }
+            
             MaterialTheme(
                 colorScheme = darkColorScheme(
-                    primary = PrimaryColor,
-                    background = BgColor,
-                    surface = SurfaceColor
+                    primary = themeColor,
+                    background = GlobalBgColor,
+                    surface = GlobalSurfaceColor
                 )
             ) {
-                MainScreen()
+                MainScreen(themeColor, onColorChange = { themeColor = it })
             }
         }
     }
@@ -51,7 +60,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen() {
+fun MainScreen(currentPrimary: Color, onColorChange: (Color) -> Unit) {
     var selectedTab by remember { mutableStateOf(0) }
     val tabs = listOf("Расписание", "Обзор", "Виджет", "Настройки")
     val icons = listOf(Icons.Filled.DateRange, Icons.Filled.Star, Icons.Filled.Build, Icons.Filled.Settings)
@@ -59,7 +68,7 @@ fun MainScreen() {
     Scaffold(
         bottomBar = {
             NavigationBar(
-                containerColor = SurfaceColor,
+                containerColor = GlobalSurfaceColor,
                 modifier = Modifier.padding(16.dp).clip(RoundedCornerShape(24.dp))
             ) {
                 tabs.forEachIndexed { index, title ->
@@ -71,7 +80,7 @@ fun MainScreen() {
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = Color.White,
                             selectedTextColor = Color.White,
-                            indicatorColor = PrimaryColor
+                            indicatorColor = currentPrimary
                         )
                     )
                 }
@@ -81,14 +90,14 @@ fun MainScreen() {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(BgColor)
+                .background(GlobalBgColor)
                 .padding(paddingValues)
         ) {
             when (selectedTab) {
-                0 -> ScheduleScreen()
-                1 -> OverviewScreen()
-                2 -> WidgetScreen()
-                3 -> SettingsScreen()
+                0 -> ScheduleScreen(currentPrimary)
+                1 -> OverviewScreen(currentPrimary)
+                2 -> WidgetScreen(currentPrimary)
+                3 -> SettingsScreen(currentPrimary, onColorChange)
             }
         }
     }
@@ -96,64 +105,51 @@ fun MainScreen() {
 
 // --- ЭКРАН РАСПИСАНИЯ ---
 @Composable
-fun ScheduleScreen() {
+fun ScheduleScreen(primaryColor: Color) {
+    val context = LocalContext.current
+    val prefs = context.getSharedPreferences("piroshki_prefs", Context.MODE_PRIVATE)
+    
     val days = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
     var selectedDay by remember { mutableStateOf("Ср") }
 
-    val initialSchedule = mapOf(
-        "Пн" to listOf(
-            "13:00–13:40" to "Биология",
-            "13:45–14:25" to "Разговор о важном",
-            "14:35–15:15" to "Русский язык",
-            "15:30–16:10" to "Физическая культура",
-            "16:25–17:05" to "История",
-            "17:15–17:55" to "Алгебра",
-            "18:00–18:40" to "Физика"
-        ),
-        "Вт" to listOf(
-            "13:00–13:40" to "Английский язык",
-            "14:35–15:15" to "Русский язык",
-            "15:30–16:10" to "Информатика",
-            "16:25–17:05" to "География",
-            "17:15–17:55" to "Алгебра",
-            "18:00–18:40" to "ИЗО"
-        ),
-        "Ср" to listOf(
-            "13:00–13:40" to "Физическая культура",
-            "13:45–14:25" to "Русский язык",
-            "14:35–15:15" to "Английский язык",
-            "15:30–16:10" to "Литература",
-            "16:25–17:05" to "География",
-            "17:15–17:55" to "Алгебра",
-            "18:00–18:40" to "Геометрия"
-        ),
-        "Чт" to listOf(
-            "13:00–13:40" to "Физическая культура",
-            "13:45–14:25" to "Горизонты",
-            "14:35–15:15" to "Английский язык",
-            "15:30–16:10" to "История",
-            "16:25–17:05" to "Физика",
-            "17:15–17:55" to "Геометрия"
-        ),
-        "Пт" to listOf(
-            "12:20–13:00" to "Музыка",
-            "13:00–13:40" to "Труд",
-            "13:45–14:25" to "Труд",
-            "14:35–15:15" to "История",
-            "15:30–16:10" to "Литература",
-            "16:25–17:05" to "Русский язык",
-            "17:15–17:55" to "Вероятность и статистика"
-        ),
-        "Сб" to emptyList(),
-        "Вс" to emptyList()
-    )
-
+    // Загрузка из памяти или стандартное расписание
     val weekSchedule = remember {
         val map = mutableStateMapOf<String, SnapshotStateList<Pair<String, String>>>()
-        initialSchedule.forEach { (day, lessons) ->
-            map[day] = mutableStateListOf<Pair<String, String>>().apply { addAll(lessons) }
+        val savedJson = prefs.getString("schedule_json", null)
+        
+        if (savedJson != null) {
+            // Если есть сохранение, загружаем его
+            val type = object : TypeToken<Map<String, List<List<String>>>>() {}.type
+            val loadedMap: Map<String, List<List<String>>> = Gson().fromJson(savedJson, type)
+            loadedMap.forEach { (day, lessons) ->
+                map[day] = mutableStateListOf<Pair<String, String>>().apply {
+                    lessons.forEach { add(it[0] to it[1]) }
+                }
+            }
+        } else {
+            // Если сохранения нет, ставим твое расписание
+            val initialSchedule = mapOf(
+                "Пн" to listOf("13:00–13:40" to "Биология", "13:45–14:25" to "Разговор о важном", "14:35–15:15" to "Русский язык", "15:30–16:10" to "Физическая культура", "16:25–17:05" to "История", "17:15–17:55" to "Алгебра", "18:00–18:40" to "Физика"),
+                "Вт" to listOf("13:00–13:40" to "Английский язык", "14:35–15:15" to "Русский язык", "15:30–16:10" to "Информатика", "16:25–17:05" to "География", "17:15–17:55" to "Алгебра", "18:00–18:40" to "ИЗО"),
+                "Ср" to listOf("13:00–13:40" to "Физическая культура", "13:45–14:25" to "Русский язык", "14:35–15:15" to "Английский язык", "15:30–16:10" to "Литература", "16:25–17:05" to "География", "17:15–17:55" to "Алгебра", "18:00–18:40" to "Геометрия"),
+                "Чт" to listOf("13:00–13:40" to "Физическая культура", "13:45–14:25" to "Горизонты", "14:35–15:15" to "Английский язык", "15:30–16:10" to "История", "16:25–17:05" to "Физика", "17:15–17:55" to "Геометрия"),
+                "Пт" to listOf("12:20–13:00" to "Музыка", "13:00–13:40" to "Труд", "13:45–14:25" to "Труд", "14:35–15:15" to "История", "15:30–16:10" to "Литература", "16:25–17:05" to "Русский язык", "17:15–17:55" to "Вероятность и статистика"),
+                "Сб" to emptyList(),
+                "Вс" to emptyList()
+            )
+            initialSchedule.forEach { (day, lessons) ->
+                map[day] = mutableStateListOf<Pair<String, String>>().apply { addAll(lessons) }
+            }
         }
         map
+    }
+
+    // Функция сохранения в память
+    fun saveSchedule() {
+        val mapToSave = weekSchedule.mapValues { (_, lessons) ->
+            lessons.map { listOf(it.first, it.second) }
+        }
+        prefs.edit().putString("schedule_json", Gson().toJson(mapToSave)).apply()
     }
 
     val currentLessons = weekSchedule[selectedDay] ?: emptyList<Pair<String, String>>()
@@ -165,12 +161,11 @@ fun ScheduleScreen() {
     Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
         Text("Моё расписание", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TextColor)
         Text("Все занятия на одной странице", color = SubTextColor, fontSize = 14.sp)
-        
         Spacer(modifier = Modifier.height(16.dp))
         
-        Card(colors = CardDefaults.cardColors(containerColor = SurfaceColor), shape = RoundedCornerShape(16.dp)) {
+        Card(colors = CardDefaults.cardColors(containerColor = GlobalSurfaceColor), shape = RoundedCornerShape(16.dp)) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text("ТВОЙ ШКОЛЬНЫЙ ДЕНЬ", color = PrimaryColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("ТВОЙ ШКОЛЬНЫЙ ДЕНЬ", color = primaryColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text("Выбран: $selectedDay", color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Text("${currentLessons.size} занятий", color = SubTextColor, fontSize = 14.sp)
             }
@@ -185,7 +180,7 @@ fun ScheduleScreen() {
                     modifier = Modifier
                         .size(40.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(if (isSelected) PrimaryColor else SurfaceColor)
+                        .background(if (isSelected) primaryColor else GlobalSurfaceColor)
                         .clickable { selectedDay = day },
                     contentAlignment = Alignment.Center
                 ) {
@@ -200,7 +195,7 @@ fun ScheduleScreen() {
             Button(
                 onClick = { showDialog = true },
                 modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor),
+                colors = ButtonDefaults.buttonColors(containerColor = primaryColor),
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Icon(Icons.Filled.Add, contentDescription = "Add", modifier = Modifier.size(18.dp))
@@ -224,7 +219,7 @@ fun ScheduleScreen() {
         } else {
             currentLessons.forEachIndexed { index, lesson ->
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = SurfaceColor),
+                    colors = CardDefaults.cardColors(containerColor = GlobalSurfaceColor),
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
                 ) {
@@ -234,14 +229,17 @@ fun ScheduleScreen() {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(modifier = Modifier.width(4.dp).height(40.dp).background(PrimaryColor, RoundedCornerShape(2.dp)))
+                            Box(modifier = Modifier.width(4.dp).height(40.dp).background(primaryColor, RoundedCornerShape(2.dp)))
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
                                 Text(lesson.first, color = TextColor, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                 Text(lesson.second, color = TextColor, fontSize = 16.sp)
                             }
                         }
-                        IconButton(onClick = { weekSchedule[selectedDay]?.removeAt(index) }) {
+                        IconButton(onClick = { 
+                            weekSchedule[selectedDay]?.removeAt(index) 
+                            saveSchedule() // Сохраняем при удалении
+                        }) {
                             Icon(Icons.Filled.Close, contentDescription = "Delete", tint = Color(0xFFFF6B6B))
                         }
                     }
@@ -255,7 +253,7 @@ fun ScheduleScreen() {
         AlertDialog(
             onDismissRequest = { showDialog = false },
             shape = RoundedCornerShape(24.dp),
-            containerColor = SurfaceColor,
+            containerColor = GlobalSurfaceColor,
             title = { Text("Новый урок на $selectedDay", color = TextColor, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
@@ -267,7 +265,7 @@ fun ScheduleScreen() {
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = TextColor,
                             unfocusedTextColor = TextColor,
-                            focusedBorderColor = PrimaryColor,
+                            focusedBorderColor = primaryColor,
                             unfocusedBorderColor = SubTextColor
                         ),
                         modifier = Modifier.fillMaxWidth()
@@ -281,7 +279,7 @@ fun ScheduleScreen() {
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = TextColor,
                             unfocusedTextColor = TextColor,
-                            focusedBorderColor = PrimaryColor,
+                            focusedBorderColor = primaryColor,
                             unfocusedBorderColor = SubTextColor
                         ),
                         modifier = Modifier.fillMaxWidth()
@@ -292,12 +290,13 @@ fun ScheduleScreen() {
                 TextButton(onClick = {
                     if (newTime.isNotBlank() && newSubject.isNotBlank()) {
                         weekSchedule[selectedDay]?.add(newTime to newSubject)
+                        saveSchedule() // Сохраняем при добавлении
                         newTime = ""
                         newSubject = ""
                         showDialog = false
                     }
                 }) {
-                    Text("Сохранить", color = PrimaryColor, fontWeight = FontWeight.Bold)
+                    Text("Сохранить", color = primaryColor, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -311,7 +310,7 @@ fun ScheduleScreen() {
 
 // --- ЭКРАН ОБЗОР ---
 @Composable
-fun OverviewScreen() {
+fun OverviewScreen(primaryColor: Color) {
     Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
         Text("Обзор", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TextColor)
         Text("Коротко о нагрузке и свободном времени", color = SubTextColor, fontSize = 14.sp)
@@ -325,9 +324,9 @@ fun OverviewScreen() {
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        Card(colors = CardDefaults.cardColors(containerColor = SurfaceColor), shape = RoundedCornerShape(16.dp)) {
+        Card(colors = CardDefaults.cardColors(containerColor = GlobalSurfaceColor), shape = RoundedCornerShape(16.dp)) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text("ЗАНЯТИЯ ПО ДНЯМ", color = PrimaryColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("ЗАНЯТИЯ ПО ДНЯМ", color = primaryColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(12.dp))
                 val daysData = listOf("Пн" to 7, "Вт" to 6, "Ср" to 7, "Чт" to 6, "Пт" to 7, "Сб" to 0, "Вс" to 0)
                 daysData.forEach { (day, count) ->
@@ -346,7 +345,7 @@ fun OverviewScreen() {
                                         .fillMaxWidth(count / 7f)
                                         .fillMaxHeight()
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(Brush.horizontalGradient(listOf(PrimaryColor, Color(0xFF6BE6FF))))
+                                        .background(Brush.horizontalGradient(listOf(primaryColor, Color(0xFF6BE6FF))))
                                 )
                             }
                         }
@@ -355,22 +354,13 @@ fun OverviewScreen() {
                 }
             }
         }
-        
-        Spacer(modifier = Modifier.height(16.dp))
-        
-        Card(colors = CardDefaults.cardColors(containerColor = SurfaceColor), shape = RoundedCornerShape(16.dp)) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text("Свободные дни: Сб, Вс", color = TextColor, fontWeight = FontWeight.Bold)
-                Text("Самые загруженные дни: Пн, Ср, Пт", color = SubTextColor, fontSize = 14.sp)
-            }
-        }
         Spacer(modifier = Modifier.height(80.dp))
     }
 }
 
 @Composable
 fun StatCard(value: String, label: String, modifier: Modifier = Modifier) {
-    Card(colors = CardDefaults.cardColors(containerColor = SurfaceColor), shape = RoundedCornerShape(16.dp), modifier = modifier) {
+    Card(colors = CardDefaults.cardColors(containerColor = GlobalSurfaceColor), shape = RoundedCornerShape(16.dp), modifier = modifier) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(value, color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Text(label, color = SubTextColor, fontSize = 12.sp)
@@ -380,7 +370,7 @@ fun StatCard(value: String, label: String, modifier: Modifier = Modifier) {
 
 // --- ЭКРАН ВИДЖЕТ ---
 @Composable
-fun WidgetScreen() {
+fun WidgetScreen(primaryColor: Color) {
     Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
         Text("Твой виджет", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TextColor)
         Text("Настрой внешний вид расписания на главном экране", color = SubTextColor, fontSize = 14.sp)
@@ -393,24 +383,15 @@ fun WidgetScreen() {
                 Text("Твоё расписание", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text("Пока нет добавленных занятий", color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp)
-                Text("Добавь уроки — они появятся здесь", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
             }
         }
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        Button(onClick = { }, modifier = Modifier.fillMaxWidth().height(50.dp), colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor), shape = RoundedCornerShape(16.dp)) {
+        Button(onClick = { }, modifier = Modifier.fillMaxWidth().height(50.dp), colors = ButtonDefaults.buttonColors(containerColor = primaryColor), shape = RoundedCornerShape(16.dp)) {
             Icon(Icons.Filled.Add, contentDescription = null)
             Spacer(modifier = Modifier.width(8.dp))
             Text("Добавить на рабочий экран", fontSize = 16.sp)
-        }
-        
-        Spacer(modifier = Modifier.height(12.dp))
-        
-        OutlinedButton(onClick = { }, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, SubTextColor)) {
-            Icon(Icons.Filled.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("Настроить виджет", color = TextColor, fontSize = 16.sp)
         }
         Spacer(modifier = Modifier.height(80.dp))
     }
@@ -418,9 +399,10 @@ fun WidgetScreen() {
 
 // --- ЭКРАН НАСТРОЕК ---
 @Composable
-fun SettingsScreen() {
+fun SettingsScreen(primaryColor: Color, onColorChange: (Color) -> Unit) {
     var showModeDialog by remember { mutableStateOf(false) }
     var showThemeDialog by remember { mutableStateOf(false) }
+    var showInfoDialog by remember { mutableStateOf(false) }
     var selectedMode by remember { mutableStateOf("Школа") }
     
     Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
@@ -428,23 +410,23 @@ fun SettingsScreen() {
         Text("Всё управление приложением в одном месте", color = SubTextColor, fontSize = 14.sp)
         Spacer(modifier = Modifier.height(24.dp))
 
-        SettingItem("Режим обучения", "$selectedMode · обычное расписание") { showModeDialog = true }
+        SettingItem("Режим обучения", "$selectedMode · обычное расписание", primaryColor) { showModeDialog = true }
         
         Spacer(modifier = Modifier.height(16.dp))
-        Text("ВНЕШНИЙ ВИД", color = PrimaryColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text("ВНЕШНИЙ ВИД", color = primaryColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(8.dp))
         
-        SettingItem("Оформление приложения", "Цвета, прозрачность, фон и анимации") { showThemeDialog = true }
+        SettingItem("Оформление приложения", "Цвета, прозрачность, фон и анимации", primaryColor) { showThemeDialog = true }
         Spacer(modifier = Modifier.height(8.dp))
-        SettingItem("Настройка виджета", "Цвет, стекло и размер текста") { }
+        SettingItem("Настройка виджета", "Цвет, стекло и размер текста", primaryColor) { }
         
         Spacer(modifier = Modifier.height(16.dp))
-        Text("ДАННЫЕ И ОБНОВЛЕНИЯ", color = PrimaryColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text("ДАННЫЕ И ОБНОВЛЕНИЯ", color = primaryColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(8.dp))
         
-        SettingItem("Экспорт уроков и настроек", "Сохранить расписание и оформление в JSON-файл") { }
+        SettingItem("Экспорт уроков и настроек", "Сохранить расписание и оформление в JSON-файл", primaryColor) { showInfoDialog = true }
         Spacer(modifier = Modifier.height(8.dp))
-        SettingItem("Импорт уроков и настроек", "Загрузить резервную копию из JSON-файла") { }
+        SettingItem("Импорт уроков и настроек", "Загрузить резервную копию из JSON-файла", primaryColor) { showInfoDialog = true }
 
         Spacer(modifier = Modifier.height(32.dp))
         
@@ -462,7 +444,7 @@ fun SettingsScreen() {
         AlertDialog(
             onDismissRequest = { showModeDialog = false },
             shape = RoundedCornerShape(24.dp),
-            containerColor = SurfaceColor,
+            containerColor = GlobalSurfaceColor,
             title = { Text("Режим обучения", color = TextColor, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
@@ -473,13 +455,10 @@ fun SettingsScreen() {
                         RadioButton(
                             selected = selectedMode == "Школа",
                             onClick = { selectedMode = "Школа" },
-                            colors = RadioButtonDefaults.colors(selectedColor = PrimaryColor, unselectedColor = SubTextColor)
+                            colors = RadioButtonDefaults.colors(selectedColor = primaryColor, unselectedColor = SubTextColor)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Column {
-                            Text("Школа", color = TextColor, fontWeight = FontWeight.Bold)
-                            Text("Обычное расписание уроков", color = SubTextColor, fontSize = 12.sp)
-                        }
+                        Text("Школа", color = TextColor, fontWeight = FontWeight.Bold)
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(
@@ -489,54 +468,92 @@ fun SettingsScreen() {
                         RadioButton(
                             selected = selectedMode == "Колледж",
                             onClick = { selectedMode = "Колледж" },
-                            colors = RadioButtonDefaults.colors(selectedColor = PrimaryColor, unselectedColor = SubTextColor)
+                            colors = RadioButtonDefaults.colors(selectedColor = primaryColor, unselectedColor = SubTextColor)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Column {
-                            Text("Колледж", color = TextColor, fontWeight = FontWeight.Bold)
-                            Text("Расписание пар", color = SubTextColor, fontSize = 12.sp)
-                        }
+                        Text("Колледж", color = TextColor, fontWeight = FontWeight.Bold)
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showModeDialog = false }) {
-                    Text("Готово", color = PrimaryColor, fontWeight = FontWeight.Bold)
+                    Text("Готово", color = primaryColor, fontWeight = FontWeight.Bold)
                 }
             }
         )
     }
 
     if (showThemeDialog) {
+        var knobPos by remember { mutableStateOf(Offset.Zero) }
+        var pickedColor by remember { mutableStateOf(primaryColor) }
+        
         AlertDialog(
             onDismissRequest = { showThemeDialog = false },
             shape = RoundedCornerShape(24.dp),
-            containerColor = SurfaceColor,
+            containerColor = GlobalSurfaceColor,
             title = { Text("Оформление", color = TextColor, fontWeight = FontWeight.Bold) },
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Выбери акцентный цвет:", color = SubTextColor, modifier = Modifier.fillMaxWidth())
+                    Text("Проведи пальцем по кругу, чтобы выбрать цвет", color = SubTextColor, modifier = Modifier.fillMaxWidth())
                     Spacer(modifier = Modifier.height(16.dp))
                     
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
-                        Canvas(modifier = Modifier.size(200.dp)) {
-                            val colors = listOf(Color.Red, Color.Magenta, Color.Blue, Color.Cyan, Color.Green, Color.Yellow, Color.Red)
-                            drawCircle(brush = Brush.sweepGradient(colors))
-                            drawCircle(color = SurfaceColor, radius = size.minDimension / 3.5f)
-                            drawCircle(color = Color.White, radius = 12.dp.toPx(), center = Offset(size.width / 2, 10.dp.toPx()))
-                            drawCircle(color = PrimaryColor, radius = 8.dp.toPx(), center = Offset(size.width / 2, 10.dp.toPx()))
+                        Canvas(
+                            modifier = Modifier
+                                .size(200.dp)
+                                .pointerInput(Unit) {
+                                    detectDragGestures { change, _ ->
+                                        val center = Offset(size.width / 2f, size.height / 2f)
+                                        val pos = change.position
+                                        val dx = pos.x - center.x
+                                        val dy = pos.y - center.y
+                                        val dist = sqrt(dx * dx + dy * dy)
+                                        val radius = size.width / 2f
+                                        
+                                        if (dist <= radius && dist >= radius * 0.4f) {
+                                            val angle = atan2(dy, dx)
+                                            val hue = (Math.toDegrees(angle.toDouble()) + 360) % 360
+                                            pickedColor = Color.hsv(hue.toFloat(), 1f, 1f)
+                                            
+                                            val clampedDist = dist.coerceAtMost(radius)
+                                            knobPos = Offset(center.x + clampedDist * cos(angle), center.y + clampedDist * sin(angle))
+                                        }
+                                    }
+                                }
+                        ) {
+                            val radius = size.width / 2f
+                            val center = Offset(size.width / 2f, size.height / 2f)
+
+                            // Сам круг с градиентом
+                            drawCircle(brush = Brush.sweepGradient(listOf(Color.Red, Color.Magenta, Color.Blue, Color.Cyan, Color.Green, Color.Yellow, Color.Red)))
+                            
+                            // Внутренний круг (пустота)
+                            drawCircle(color = GlobalSurfaceColor, radius = radius * 0.4f)
+
+                            // Ползунок (белая точка)
+                            if (knobPos != Offset.Zero) {
+                                drawCircle(color = Color.White, radius = 12.dp.toPx(), center = knobPos)
+                                drawCircle(color = pickedColor, radius = 8.dp.toPx(), center = knobPos)
+                            } else {
+                                // Если не двигали, показываем где-то сверху
+                                drawCircle(color = Color.White, radius = 12.dp.toPx(), center = Offset(center.x, 10.dp.toPx()))
+                                drawCircle(color = pickedColor, radius = 8.dp.toPx(), center = Offset(center.x, 10.dp.toPx()))
+                            }
                         }
                     }
                     
                     Spacer(modifier = Modifier.height(16.dp))
                     
                     Button(
-                        onClick = { showThemeDialog = false },
+                        onClick = { 
+                            onColorChange(pickedColor)
+                            showThemeDialog = false 
+                        },
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor),
+                        colors = ButtonDefaults.buttonColors(containerColor = pickedColor),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Применить", color = Color.White)
+                        Text("Применить цвет", color = Color.White)
                     }
                 }
             },
@@ -547,12 +564,27 @@ fun SettingsScreen() {
             }
         )
     }
+
+    if (showInfoDialog) {
+        AlertDialog(
+            onDismissRequest = { showInfoDialog = false },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = GlobalSurfaceColor,
+            title = { Text("В разработке", color = TextColor, fontWeight = FontWeight.Bold) },
+            text = { Text("Функции экспорта и импорта файлов находятся в разработке. Пока что приложение сохраняет все данные автоматически при добавлении или удалении урока.", color = SubTextColor) },
+            confirmButton = {
+                TextButton(onClick = { showInfoDialog = false }) {
+                    Text("Понятно", color = primaryColor)
+                }
+            }
+        )
+    }
 }
 
 @Composable
-fun SettingItem(title: String, subtitle: String, onClick: () -> Unit) {
+fun SettingItem(title: String, subtitle: String, primaryColor: Color, onClick: () -> Unit) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = SurfaceColor),
+        colors = CardDefaults.cardColors(containerColor = GlobalSurfaceColor),
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth().clickable { onClick() }
     ) {
@@ -565,7 +597,7 @@ fun SettingItem(title: String, subtitle: String, onClick: () -> Unit) {
                 Text(title, color = TextColor, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(subtitle, color = SubTextColor, fontSize = 12.sp)
             }
-            Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "Go", tint = PrimaryColor)
+            Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "Go", tint = primaryColor)
         }
     }
 }
