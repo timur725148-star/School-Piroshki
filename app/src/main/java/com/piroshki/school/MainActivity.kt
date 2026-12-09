@@ -66,11 +66,16 @@ class MainActivity : ComponentActivity() {
             var themeColor by remember { mutableStateOf(Color(prefs.getInt("theme_color", android.graphics.Color.parseColor("#8B78E6")))) }
             var appBgName by remember { mutableStateOf(prefs.getString("app_bg", "Ночной космос") ?: "Ночной космос") }
             var appTextSize by remember { mutableStateOf(prefs.getInt("app_text_size", 100) / 100f) }
-            var appOpacity by remember { mutableStateOf(prefs.getInt("app_opacity", 100) / 100f) }
+            
+            // Достаем настройки из памяти
+            var liquidGlass by remember { mutableStateOf(prefs.getBoolean("app_glass", true)) }
+            var appOpacity by remember { mutableStateOf(if (liquidGlass) prefs.getInt("app_opacity", 80) / 100f else 1f) }
             var winterMode by remember { mutableStateOf(prefs.getBoolean("app_winter", false)) }
+            var compactCards by remember { mutableStateOf(prefs.getBoolean("app_compact", false)) }
+            var cardRounding by remember { mutableStateOf(prefs.getString("app_rounding", "Обычное") ?: "Обычное") }
 
             val bgColor = if (winterMode) {
-                Color(0xFF0B1320) // Ледяной фон
+                Color(0xFF0B1320)
             } else {
                 when(appBgName) {
                     "Холодный океан" -> Color(0xFF0F172A)
@@ -80,7 +85,7 @@ class MainActivity : ComponentActivity() {
             }
             
             val baseSurface = if (winterMode) {
-                Color(0xFF1A2B3F) // Ледяные карточки
+                Color(0xFF1A2B3F)
             } else {
                 when(appBgName) {
                     "Холодный океан" -> Color(0xFF1E293B)
@@ -103,19 +108,27 @@ class MainActivity : ComponentActivity() {
                         bgColor = bgColor, 
                         surfaceColor = surfaceColor,
                         winterMode = winterMode,
-                        onSettingsChanged = { newColor, newBg, newSize, newOpacity, newWinter ->
+                        compactCards = compactCards,
+                        cardRounding = cardRounding,
+                        onSettingsChanged = { newColor, newBg, newSize, newGlass, newOpacity, newWinter, newCompact, newRounding ->
                             themeColor = newColor
                             appBgName = newBg
                             appTextSize = newSize / 100f
-                            appOpacity = newOpacity / 100f
+                            liquidGlass = newGlass
+                            appOpacity = if (newGlass) newOpacity / 100f else 1f
                             winterMode = newWinter
+                            compactCards = newCompact
+                            cardRounding = newRounding
                             
                             prefs.edit()
                                 .putInt("theme_color", newColor.toArgb())
                                 .putString("app_bg", newBg)
                                 .putInt("app_text_size", newSize)
+                                .putBoolean("app_glass", newGlass)
                                 .putInt("app_opacity", newOpacity)
                                 .putBoolean("app_winter", newWinter)
+                                .putBoolean("app_compact", newCompact)
+                                .putString("app_rounding", newRounding)
                                 .apply()
                         }
                     )
@@ -127,7 +140,11 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(primaryColor: Color, bgColor: Color, surfaceColor: Color, winterMode: Boolean, onSettingsChanged: (Color, String, Int, Int, Boolean) -> Unit) {
+fun MainScreen(
+    primaryColor: Color, bgColor: Color, surfaceColor: Color, 
+    winterMode: Boolean, compactCards: Boolean, cardRounding: String,
+    onSettingsChanged: (Color, String, Int, Boolean, Int, Boolean, Boolean, String) -> Unit
+) {
     var selectedTab by remember { mutableStateOf(0) }
     val tabs = listOf("Расписание", "Обзор", "Виджет", "Настройки")
     val icons = listOf(Icons.Filled.DateRange, Icons.Filled.Star, Icons.Filled.Build, Icons.Filled.Settings)
@@ -156,8 +173,8 @@ fun MainScreen(primaryColor: Color, bgColor: Color, surfaceColor: Color, winterM
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize().background(bgColor).padding(paddingValues)) {
             when (selectedTab) {
-                0 -> ScheduleScreen(primaryColor, surfaceColor)
-                1 -> OverviewScreen(primaryColor, surfaceColor)
+                0 -> ScheduleScreen(primaryColor, surfaceColor, compactCards, cardRounding)
+                1 -> OverviewScreen(primaryColor, surfaceColor, compactCards, cardRounding)
                 2 -> WidgetScreen(primaryColor, surfaceColor)
                 3 -> SettingsScreen(primaryColor, surfaceColor, winterMode, onSettingsChanged)
             }
@@ -165,8 +182,9 @@ fun MainScreen(primaryColor: Color, bgColor: Color, surfaceColor: Color, winterM
     }
 }
 
+// --- ЭКРАН РАСПИСАНИЯ ---
 @Composable
-fun ScheduleScreen(primaryColor: Color, surfaceColor: Color) {
+fun ScheduleScreen(primaryColor: Color, surfaceColor: Color, compactCards: Boolean, cardRounding: String) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = context.getSharedPreferences("piroshki_prefs", Context.MODE_PRIVATE)
@@ -204,6 +222,14 @@ fun ScheduleScreen(primaryColor: Color, surfaceColor: Color) {
         scope.launch { SchoolWidget().updateAll(context) }
     }
 
+    // Применяем настройки скругления и компактности
+    val shape = when(cardRounding) {
+        "Мягкое" -> RoundedCornerShape(12.dp)
+        "Сильное" -> RoundedCornerShape(24.dp)
+        else -> RoundedCornerShape(16.dp)
+    }
+    val cardPadding = if (compactCards) 8.dp else 16.dp
+
     val currentLessons = weekSchedule[selectedDay] ?: emptyList<Pair<String, String>>()
     var showDialog by remember { mutableStateOf(false) }
     var newTime by remember { mutableStateOf("") }
@@ -214,7 +240,7 @@ fun ScheduleScreen(primaryColor: Color, surfaceColor: Color) {
         Text("Все занятия на одной странице", color = SubTextColor, fontSize = 14.sp)
         Spacer(modifier = Modifier.height(16.dp))
         
-        Card(colors = CardDefaults.cardColors(containerColor = surfaceColor), shape = RoundedCornerShape(16.dp)) {
+        Card(colors = CardDefaults.cardColors(containerColor = surfaceColor), shape = shape) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("ТВОЙ ШКОЛЬНЫЙ ДЕНЬ", color = primaryColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text(fullDays[selectedDay] ?: selectedDay, color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -234,12 +260,12 @@ fun ScheduleScreen(primaryColor: Color, surfaceColor: Color) {
         Spacer(modifier = Modifier.height(16.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-            Button(onClick = { showDialog = true }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = primaryColor), shape = RoundedCornerShape(16.dp)) {
+            Button(onClick = { showDialog = true }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = primaryColor), shape = shape) {
                 Icon(Icons.Filled.Add, contentDescription = "Add", modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(4.dp))
                 Text("Добавить")
             }
-            OutlinedButton(onClick = { }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, SubTextColor)) {
+            OutlinedButton(onClick = { }, modifier = Modifier.weight(1f), shape = shape, border = BorderStroke(1.dp, SubTextColor)) {
                 Text("Копировать", color = TextColor)
             }
         }
@@ -249,14 +275,14 @@ fun ScheduleScreen(primaryColor: Color, surfaceColor: Color) {
             Text("В этот день уроков нет", color = SubTextColor, modifier = Modifier.padding(16.dp))
         } else {
             currentLessons.forEachIndexed { index, lesson ->
-                Card(colors = CardDefaults.cardColors(containerColor = surfaceColor), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Card(colors = CardDefaults.cardColors(containerColor = surfaceColor), shape = shape, modifier = Modifier.fillMaxWidth().padding(bottom = if(compactCards) 6.dp else 12.dp)) {
+                    Row(modifier = Modifier.padding(cardPadding), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(modifier = Modifier.width(4.dp).height(40.dp).background(primaryColor, RoundedCornerShape(2.dp)))
+                            Box(modifier = Modifier.width(4.dp).height(if(compactCards) 30.dp else 40.dp).background(primaryColor, RoundedCornerShape(2.dp)))
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
-                                Text(lesson.first, color = TextColor, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                                Text(lesson.second, color = TextColor, fontSize = 16.sp)
+                                Text(lesson.first, color = TextColor, fontSize = if(compactCards) 14.sp else 16.sp, fontWeight = FontWeight.Bold)
+                                Text(lesson.second, color = TextColor, fontSize = if(compactCards) 14.sp else 16.sp)
                             }
                         }
                         IconButton(onClick = { weekSchedule[selectedDay]?.removeAt(index); saveSchedule() }) {
@@ -294,22 +320,30 @@ fun ScheduleScreen(primaryColor: Color, surfaceColor: Color) {
     }
 }
 
+// --- ЭКРАН ОБЗОР ---
 @Composable
-fun OverviewScreen(primaryColor: Color, surfaceColor: Color) {
+fun OverviewScreen(primaryColor: Color, surfaceColor: Color, compactCards: Boolean, cardRounding: String) {
+    val shape = when(cardRounding) {
+        "Мягкое" -> RoundedCornerShape(12.dp)
+        "Сильное" -> RoundedCornerShape(24.dp)
+        else -> RoundedCornerShape(16.dp)
+    }
+    val cardPadding = if (compactCards) 8.dp else 16.dp
+
     Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
         Text("Обзор", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TextColor)
         Text("Коротко о нагрузке и свободном времени", color = SubTextColor, fontSize = 14.sp)
         Spacer(modifier = Modifier.height(24.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-            StatCard("33", "занятий", surfaceColor, Modifier.weight(1f))
-            StatCard("22ч 0м", "учёбы", surfaceColor, Modifier.weight(1f))
-            StatCard("7", "макс. за день", surfaceColor, Modifier.weight(1f))
+            StatCard("33", "занятий", surfaceColor, shape, cardPadding, Modifier.weight(1f))
+            StatCard("22ч 0м", "учёбы", surfaceColor, shape, cardPadding, Modifier.weight(1f))
+            StatCard("7", "макс. за день", surfaceColor, shape, cardPadding, Modifier.weight(1f))
         }
         Spacer(modifier = Modifier.height(24.dp))
 
-        Card(colors = CardDefaults.cardColors(containerColor = surfaceColor), shape = RoundedCornerShape(16.dp)) {
-            Column(modifier = Modifier.padding(16.dp)) {
+        Card(colors = CardDefaults.cardColors(containerColor = surfaceColor), shape = shape) {
+            Column(modifier = Modifier.padding(cardPadding)) {
                 Text("ЗАНЯТИЯ ПО ДНЯМ", color = primaryColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(12.dp))
                 val daysData = listOf("Пн" to 7, "Вт" to 6, "Ср" to 7, "Чт" to 6, "Пт" to 7, "Сб" to 0, "Вс" to 0)
@@ -331,15 +365,16 @@ fun OverviewScreen(primaryColor: Color, surfaceColor: Color) {
 }
 
 @Composable
-fun StatCard(value: String, label: String, surfaceColor: Color, modifier: Modifier = Modifier) {
-    Card(colors = CardDefaults.cardColors(containerColor = surfaceColor), shape = RoundedCornerShape(16.dp), modifier = modifier) {
-        Column(modifier = Modifier.padding(16.dp)) {
+fun StatCard(value: String, label: String, surfaceColor: Color, shape: RoundedCornerShape, padding: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+    Card(colors = CardDefaults.cardColors(containerColor = surfaceColor), shape = shape, modifier = modifier) {
+        Column(modifier = Modifier.padding(padding)) {
             Text(value, color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Text(label, color = SubTextColor, fontSize = 12.sp)
         }
     }
 }
 
+// --- ЭКРАН ВИДЖЕТ ---
 @Composable
 fun WidgetScreen(primaryColor: Color, surfaceColor: Color) {
     val context = LocalContext.current
@@ -380,8 +415,12 @@ fun WidgetScreen(primaryColor: Color, surfaceColor: Color) {
     }
 }
 
+// --- ЭКРАН НАСТРОЕК ---
 @Composable
-fun SettingsScreen(primaryColor: Color, surfaceColor: Color, winterMode: Boolean, onSettingsChanged: (Color, String, Int, Int, Boolean) -> Unit) {
+fun SettingsScreen(
+    primaryColor: Color, surfaceColor: Color, winterMode: Boolean, 
+    onSettingsChanged: (Color, String, Int, Boolean, Int, Boolean, Boolean, String) -> Unit
+) {
     var showModeDialog by remember { mutableStateOf(false) }
     var showThemeDialog by remember { mutableStateOf(false) }
     var showWidgetSettingsDialog by remember { mutableStateOf(false) }
@@ -453,13 +492,13 @@ fun SettingsScreen(primaryColor: Color, surfaceColor: Color, winterMode: Boolean
         var pickedColor by remember { mutableStateOf(primaryColor) }
         var appBg by remember { mutableStateOf(prefs.getString("app_bg", "Ночной космос") ?: "Ночной космос") }
         var textSize by remember { mutableStateOf(prefs.getInt("app_text_size", 100).toFloat()) }
-        var opacity by remember { mutableStateOf(prefs.getInt("app_opacity", 100).toFloat()) }
         
+        var localGlass by remember { mutableStateOf(prefs.getBoolean("app_glass", true)) }
+        var opacity by remember { mutableStateOf(prefs.getInt("app_opacity", 80).toFloat()) }
         var localWinterMode by remember { mutableStateOf(winterMode) }
-        var liquidGlass by remember { mutableStateOf(prefs.getBoolean("app_glass", true)) }
         var animations by remember { mutableStateOf(prefs.getBoolean("app_animations", true)) }
-        var cardRounding by remember { mutableStateOf("Обычное") }
-        var compactCards by remember { mutableStateOf(false) }
+        var localCompactCards by remember { mutableStateOf(prefs.getBoolean("app_compact", false)) }
+        var localCardRounding by remember { mutableStateOf(prefs.getString("app_rounding", "Обычное") ?: "Обычное") }
 
         AlertDialog(
             onDismissRequest = { showThemeDialog = false }, shape = RoundedCornerShape(24.dp), containerColor = surfaceColor,
@@ -531,13 +570,13 @@ fun SettingsScreen(primaryColor: Color, surfaceColor: Color, winterMode: Boolean
                     Text("ЭФФЕКТЫ ПРИЛОЖЕНИЯ", color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                         Text("Жидкое стекло", color = TextColor)
-                        Switch(checked = liquidGlass, onCheckedChange = { liquidGlass = it }, colors = SwitchDefaults.colors(checkedThumbColor = primaryColor))
+                        Switch(checked = localGlass, onCheckedChange = { localGlass = it }, colors = SwitchDefaults.colors(checkedThumbColor = primaryColor))
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
                     Text("ПРОЗРАЧНОСТЬ КАРТОЧЕК", color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Text("${opacity.toInt()}%", color = TextColor, fontWeight = FontWeight.Bold)
-                    Slider(value = opacity, onValueChange = { opacity = it }, valueRange = 20f..100f, colors = SliderDefaults.colors(thumbColor = primaryColor, activeTrackColor = primaryColor))
+                    Slider(value = opacity, onValueChange = { opacity = it }, valueRange = 20f..100f, colors = SliderDefaults.colors(thumbColor = primaryColor, activeTrackColor = primaryColor), enabled = localGlass)
 
                     Spacer(modifier = Modifier.height(8.dp))
                     Text("ФОН ПРИЛОЖЕНИЯ", color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -565,7 +604,7 @@ fun SettingsScreen(primaryColor: Color, surfaceColor: Color, winterMode: Boolean
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         listOf("Мягкое", "Обычное", "Сильное").forEach { r ->
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                RadioButton(selected = cardRounding == r, onClick = { cardRounding = r }, colors = RadioButtonDefaults.colors(selectedColor = primaryColor, unselectedColor = SubTextColor))
+                                RadioButton(selected = localCardRounding == r, onClick = { localCardRounding = r }, colors = RadioButtonDefaults.colors(selectedColor = primaryColor, unselectedColor = SubTextColor))
                                 Text(r, color = TextColor, fontSize = 12.sp)
                             }
                         }
@@ -574,7 +613,7 @@ fun SettingsScreen(primaryColor: Color, surfaceColor: Color, winterMode: Boolean
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                         Text("Компактные карточки", color = TextColor)
-                        Switch(checked = compactCards, onCheckedChange = { compactCards = it }, colors = SwitchDefaults.colors(checkedThumbColor = primaryColor))
+                        Switch(checked = localCompactCards, onCheckedChange = { localCompactCards = it }, colors = SwitchDefaults.colors(checkedThumbColor = primaryColor))
                     }
                     
                     Spacer(modifier = Modifier.height(16.dp))
@@ -582,7 +621,7 @@ fun SettingsScreen(primaryColor: Color, surfaceColor: Color, winterMode: Boolean
             },
             confirmButton = {
                 TextButton(onClick = { 
-                    onSettingsChanged(pickedColor, appBg, textSize.toInt(), opacity.toInt(), localWinterMode)
+                    onSettingsChanged(pickedColor, appBg, textSize.toInt(), localGlass, opacity.toInt(), localWinterMode, localCompactCards, localCardRounding)
                     showThemeDialog = false 
                 }) { Text("ПРИМЕНИТЬ", color = primaryColor, fontWeight = FontWeight.Bold) }
             },
@@ -615,12 +654,10 @@ fun SettingsScreen(primaryColor: Color, surfaceColor: Color, winterMode: Boolean
                             Spacer(modifier = Modifier.height(6.dp))
                             
                             if (widgetType == "Следующий") {
-                                // Превью для одной колонки
                                 Text("СЛЕДУЮЩИЙ УРОК", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 Text("Математика", color = Color.White, fontSize = if(textSize == "Крупный") 18.sp else if(textSize == "Маленький") 14.sp else 16.sp, fontWeight = FontWeight.Bold)
                                 Text("08:30 — 09:15", color = Color.White, fontSize = if(textSize == "Крупный") 20.sp else if(textSize == "Маленький") 14.sp else 18.sp, fontWeight = FontWeight.Bold)
                             } else {
-                                // Превью для двух колонок
                                 Row {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text("СЛЕДУЮЩИЙ УРОК", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
