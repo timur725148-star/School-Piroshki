@@ -445,6 +445,12 @@ fun SettingsScreen(primaryColor: Color, surfaceColor: Color, onSettingsChanged: 
         var appBg by remember { mutableStateOf(prefs.getString("app_bg", "Ночной космос") ?: "Ночной космос") }
         var textSize by remember { mutableStateOf(prefs.getInt("app_text_size", 100).toFloat()) }
         var opacity by remember { mutableStateOf(prefs.getInt("app_opacity", 100).toFloat()) }
+        
+        var winterMode by remember { mutableStateOf(prefs.getBoolean("app_winter", false)) }
+        var liquidGlass by remember { mutableStateOf(prefs.getBoolean("app_glass", true)) }
+        var animations by remember { mutableStateOf(prefs.getBoolean("app_animations", true)) }
+        var cardRounding by remember { mutableStateOf("Обычное") }
+        var compactCards by remember { mutableStateOf(false) }
 
         AlertDialog(
             onDismissRequest = { showThemeDialog = false }, shape = RoundedCornerShape(24.dp), containerColor = surfaceColor,
@@ -506,6 +512,25 @@ fun SettingsScreen(primaryColor: Color, surfaceColor: Color, onSettingsChanged: 
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
+                    Text("СЕЗОННОЕ ОФОРМЛЕНИЕ", color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("❄️ Зимний дизайн", color = TextColor)
+                        Switch(checked = winterMode, onCheckedChange = { winterMode = it }, colors = SwitchDefaults.colors(checkedThumbColor = primaryColor))
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text("ЭФФЕКТЫ ПРИЛОЖЕНИЯ", color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("Жидкое стекло", color = TextColor)
+                        Switch(checked = liquidGlass, onCheckedChange = { liquidGlass = it }, colors = SwitchDefaults.colors(checkedThumbColor = primaryColor))
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("ПРОЗРАЧНОСТЬ КАРТОЧЕК", color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("${opacity.toInt()}%", color = TextColor, fontWeight = FontWeight.Bold)
+                    Slider(value = opacity, onValueChange = { opacity = it }, valueRange = 20f..100f, colors = SliderDefaults.colors(thumbColor = primaryColor, activeTrackColor = primaryColor))
+
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text("ФОН ПРИЛОЖЕНИЯ", color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     listOf("Ночной космос", "Холодный океан", "Фиолетовый сумрак").forEach { bg ->
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { appBg = bg }.padding(vertical = 4.dp)) {
@@ -515,15 +540,34 @@ fun SettingsScreen(primaryColor: Color, surfaceColor: Color, onSettingsChanged: 
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("ПРОЗРАЧНОСТЬ КАРТОЧЕК", color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Text("${opacity.toInt()}%", color = TextColor, fontWeight = FontWeight.Bold)
-                    Slider(value = opacity, onValueChange = { opacity = it }, valueRange = 20f..100f, colors = SliderDefaults.colors(thumbColor = primaryColor, activeTrackColor = primaryColor))
-
-                    Spacer(modifier = Modifier.height(8.dp))
                     Text("РАЗМЕР ТЕКСТА ПРИЛОЖЕНИЯ", color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Text("${textSize.toInt()}%", color = TextColor, fontWeight = FontWeight.Bold)
                     Slider(value = textSize, onValueChange = { textSize = it }, valueRange = 80f..150f, colors = SliderDefaults.colors(thumbColor = primaryColor, activeTrackColor = primaryColor))
 
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("АНИМАЦИИ", color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("Плавные переходы", color = TextColor)
+                        Switch(checked = animations, onCheckedChange = { animations = it }, colors = SwitchDefaults.colors(checkedThumbColor = primaryColor))
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("СКРУГЛЕНИЕ КАРТОЧЕК", color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        listOf("Мягкое", "Обычное", "Сильное").forEach { r ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                RadioButton(selected = cardRounding == r, onClick = { cardRounding = r }, colors = RadioButtonDefaults.colors(selectedColor = primaryColor, unselectedColor = SubTextColor))
+                                Text(r, color = TextColor, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("Компактные карточки", color = TextColor)
+                        Switch(checked = compactCards, onCheckedChange = { compactCards = it }, colors = SwitchDefaults.colors(checkedThumbColor = primaryColor))
+                    }
+                    
                     Spacer(modifier = Modifier.height(16.dp))
                 }
             },
@@ -547,6 +591,7 @@ fun SettingsScreen(primaryColor: Color, surfaceColor: Color, onSettingsChanged: 
         var showDate by remember { mutableStateOf(prefs.getBoolean("widget_show_date", true)) }
         var textSize by remember { mutableStateOf(prefs.getString("widget_text_size", "Обычный") ?: "Обычный") }
         var isGlass by remember { mutableStateOf(prefs.getBoolean("widget_glass", true)) }
+        var widgetType by remember { mutableStateOf(prefs.getString("widget_type", "Классический") ?: "Классический") }
 
         AlertDialog(
             onDismissRequest = { showWidgetSettingsDialog = false }, shape = RoundedCornerShape(24.dp), containerColor = surfaceColor,
@@ -567,11 +612,24 @@ fun SettingsScreen(primaryColor: Color, surfaceColor: Color, onSettingsChanged: 
                     Spacer(modifier = Modifier.height(16.dp))
                     Text("ВИД ВИДЖЕТА", color = SubTextColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = true, onClick = { }, colors = RadioButtonDefaults.colors(selectedColor = widgetColor, unselectedColor = SubTextColor))
+                        RadioButton(selected = widgetType == "Классический", onClick = { widgetType = "Классический" }, colors = RadioButtonDefaults.colors(selectedColor = widgetColor, unselectedColor = SubTextColor))
                         Text("Классический", color = TextColor)
                     }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = widgetType == "Следующий", onClick = { widgetType = "Следующий" }, colors = RadioButtonDefaults.colors(selectedColor = widgetColor, unselectedColor = SubTextColor))
+                        Text("Следующий урок", color = TextColor)
+                    }
 
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text("АКЦЕНТНЫЙ ЦВЕТ", color = SubTextColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        listOf(Color(0xFF8B78E6), Color(0xFF6BE6FF), Color(0xFF4CAF50), Color(0xFFFF9800), Color(0xFFE91E63), Color.White).forEach { c ->
+                            Box(modifier = Modifier.size(24.dp).clip(CircleShape).background(c).clickable { widgetColor = c })
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
                     Text("СВОЙ ЦВЕТ · ПОВЕРНИ КРУГ", color = SubTextColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
@@ -628,9 +686,9 @@ fun SettingsScreen(primaryColor: Color, surfaceColor: Color, onSettingsChanged: 
 
                     Spacer(modifier = Modifier.height(16.dp))
                     Text("РАЗМЕР ТЕКСТА", color = SubTextColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         listOf("Маленький", "Обычный", "Крупный").forEach { s ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 RadioButton(selected = textSize == s, onClick = { textSize = s }, colors = RadioButtonDefaults.colors(selectedColor = widgetColor, unselectedColor = SubTextColor))
                                 Text(s, color = TextColor, fontSize = 11.sp)
                             }
@@ -646,6 +704,7 @@ fun SettingsScreen(primaryColor: Color, surfaceColor: Color, onSettingsChanged: 
                         .putBoolean("widget_show_date", showDate)
                         .putBoolean("widget_glass", isGlass)
                         .putString("widget_text_size", textSize)
+                        .putString("widget_type", widgetType)
                         .apply()
                     
                     val scope = CoroutineScope(Dispatchers.Main)
