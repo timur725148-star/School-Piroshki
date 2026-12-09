@@ -31,8 +31,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import androidx.glance.appwidget.updateAll
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import kotlinx.coroutines.launch
 import kotlin.math.*
 
 var GlobalBgColor = Color(0xFF12121A)
@@ -121,6 +123,7 @@ fun MainScreen(currentPrimary: Color, onColorChange: (Color) -> Unit) {
 @Composable
 fun ScheduleScreen(primaryColor: Color) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val prefs = context.getSharedPreferences("piroshki_prefs", Context.MODE_PRIVATE)
     
     val days = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
@@ -164,6 +167,11 @@ fun ScheduleScreen(primaryColor: Color) {
             lessons.map { listOf(it.first, it.second) }
         }
         prefs.edit().putString("schedule_json", Gson().toJson(mapToSave)).apply()
+        
+        // ОБНОВЛЯЕМ ВИДЖЕТ
+        scope.launch {
+            SchoolWidget().updateAll(context)
+        }
     }
 
     val currentLessons = weekSchedule[selectedDay] ?: emptyList<Pair<String, String>>()
@@ -524,11 +532,10 @@ fun SettingsScreen(primaryColor: Color, onColorChange: (Color) -> Unit) {
                                         val dist = sqrt(dx * dx + dy * dy)
                                         val radius = size.width / 2f
                                         
-                                        // Ограничиваем только внешним кольцом (не пускаем в центр)
                                         if (dist <= radius && dist >= radius * 0.5f) {
                                             val angle = atan2(dy, dx)
                                             var degrees = Math.toDegrees(angle.toDouble()).toFloat()
-                                            if (degrees < 0) degrees += 360f // Делаем угол от 0 до 360
+                                            if (degrees < 0) degrees += 360f
                                             
                                             pickedColor = Color.hsv(degrees, 1f, 1f)
                                             
@@ -543,7 +550,6 @@ fun SettingsScreen(primaryColor: Color, onColorChange: (Color) -> Unit) {
                             val innerRadius = radius * 0.5f
                             val centerCircleRadius = radius * 0.35f
 
-                            // Рисуем спектр строго как в радуге
                             drawCircle(
                                 brush = Brush.sweepGradient(
                                     listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
