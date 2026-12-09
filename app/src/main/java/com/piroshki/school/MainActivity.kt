@@ -1,15 +1,21 @@
 package com.piroshki.school
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -34,6 +40,8 @@ import androidx.core.view.WindowCompat
 import androidx.glance.appwidget.updateAll
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlin.math.*
 
@@ -167,11 +175,7 @@ fun ScheduleScreen(primaryColor: Color) {
             lessons.map { listOf(it.first, it.second) }
         }
         prefs.edit().putString("schedule_json", Gson().toJson(mapToSave)).apply()
-        
-        // ОБНОВЛЯЕМ ВИДЖЕТ
-        scope.launch {
-            SchoolWidget().updateAll(context)
-        }
+        scope.launch { SchoolWidget().updateAll(context) }
     }
 
     val currentLessons = weekSchedule[selectedDay] ?: emptyList<Pair<String, String>>()
@@ -228,7 +232,7 @@ fun ScheduleScreen(primaryColor: Color) {
                 onClick = { },
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(16.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, SubTextColor)
+                border = BorderStroke(1.dp, SubTextColor)
             ) {
                 Text("Копировать", color = TextColor)
             }
@@ -284,12 +288,7 @@ fun ScheduleScreen(primaryColor: Color) {
                         onValueChange = { newTime = it },
                         label = { Text("Время (напр. 08:30-09:15)", color = SubTextColor) },
                         shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = TextColor,
-                            unfocusedTextColor = TextColor,
-                            focusedBorderColor = primaryColor,
-                            unfocusedBorderColor = SubTextColor
-                        ),
+                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = TextColor, unfocusedTextColor = TextColor, focusedBorderColor = primaryColor, unfocusedBorderColor = SubTextColor),
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(modifier = Modifier.height(12.dp))
@@ -298,12 +297,7 @@ fun ScheduleScreen(primaryColor: Color) {
                         onValueChange = { newSubject = it },
                         label = { Text("Название урока", color = SubTextColor) },
                         shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = TextColor,
-                            unfocusedTextColor = TextColor,
-                            focusedBorderColor = primaryColor,
-                            unfocusedBorderColor = SubTextColor
-                        ),
+                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = TextColor, unfocusedTextColor = TextColor, focusedBorderColor = primaryColor, unfocusedBorderColor = SubTextColor),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -354,21 +348,9 @@ fun OverviewScreen(primaryColor: Color) {
                 daysData.forEach { (day, count) ->
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 6.dp)) {
                         Text(day, color = TextColor, modifier = Modifier.width(30.dp), fontWeight = FontWeight.Bold)
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(16.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0xFF2A2A35))
-                        ) {
+                        Box(modifier = Modifier.weight(1f).height(16.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF2A2A35))) {
                             if (count > 0) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth(count / 7f)
-                                        .fillMaxHeight()
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Brush.horizontalGradient(listOf(primaryColor, Color(0xFF6BE6FF))))
-                                )
+                                Box(modifier = Modifier.fillMaxWidth(count / 7f).fillMaxHeight().clip(RoundedCornerShape(8.dp)).background(Brush.horizontalGradient(listOf(primaryColor, Color(0xFF6BE6FF)))))
                             }
                         }
                         Text(count.toString(), color = TextColor, modifier = Modifier.width(20.dp), textAlign = TextAlign.End)
@@ -393,6 +375,8 @@ fun StatCard(value: String, label: String, modifier: Modifier = Modifier) {
 // --- ЭКРАН ВИДЖЕТ ---
 @Composable
 fun WidgetScreen(primaryColor: Color) {
+    val context = LocalContext.current
+    
     Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
         Text("Твой виджет", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TextColor)
         Text("Настрой внешний вид расписания на главном экране", color = SubTextColor, fontSize = 14.sp)
@@ -410,7 +394,21 @@ fun WidgetScreen(primaryColor: Color) {
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        Button(onClick = { }, modifier = Modifier.fillMaxWidth().height(50.dp), colors = ButtonDefaults.buttonColors(containerColor = primaryColor), shape = RoundedCornerShape(16.dp)) {
+        // РАБОЧАЯ КНОПКА ДОБАВЛЕНИЯ ВИДЖЕТА
+        Button(
+            onClick = { 
+                val appWidgetManager = AppWidgetManager.getInstance(context)
+                val myProvider = ComponentName(context, SchoolWidgetReceiver::class.java)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    if (appWidgetManager.isRequestPinAppWidgetSupported) {
+                        appWidgetManager.requestPinAppWidget(myProvider, null, null)
+                    }
+                }
+            }, 
+            modifier = Modifier.fillMaxWidth().height(50.dp), 
+            colors = ButtonDefaults.buttonColors(containerColor = primaryColor), 
+            shape = RoundedCornerShape(16.dp)
+        ) {
             Icon(Icons.Filled.Add, contentDescription = null)
             Spacer(modifier = Modifier.width(8.dp))
             Text("Добавить на рабочий экран", fontSize = 16.sp)
@@ -424,6 +422,7 @@ fun WidgetScreen(primaryColor: Color) {
 fun SettingsScreen(primaryColor: Color, onColorChange: (Color) -> Unit) {
     var showModeDialog by remember { mutableStateOf(false) }
     var showThemeDialog by remember { mutableStateOf(false) }
+    var showWidgetSettingsDialog by remember { mutableStateOf(false) }
     var showInfoDialog by remember { mutableStateOf(false) }
     var selectedMode by remember { mutableStateOf("Школа") }
     
@@ -440,7 +439,7 @@ fun SettingsScreen(primaryColor: Color, onColorChange: (Color) -> Unit) {
         
         SettingItem("Оформление приложения", "Цвета, прозрачность, фон и анимации", primaryColor) { showThemeDialog = true }
         Spacer(modifier = Modifier.height(8.dp))
-        SettingItem("Настройка виджета", "Цвет, стекло и размер текста", primaryColor) { }
+        SettingItem("Настройка виджета", "Цвет, стекло и размер текста", primaryColor) { showWidgetSettingsDialog = true }
         
         Spacer(modifier = Modifier.height(16.dp))
         Text("ДАННЫЕ И ОБНОВЛЕНИЯ", color = primaryColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -470,129 +469,273 @@ fun SettingsScreen(primaryColor: Color, onColorChange: (Color) -> Unit) {
             title = { Text("Режим обучения", color = TextColor, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (selectedMode == "Школа") Color(0xFF2A2A35) else Color.Transparent).clickable { selectedMode = "Школа" }.padding(8.dp)
-                    ) {
-                        RadioButton(
-                            selected = selectedMode == "Школа",
-                            onClick = { selectedMode = "Школа" },
-                            colors = RadioButtonDefaults.colors(selectedColor = primaryColor, unselectedColor = SubTextColor)
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (selectedMode == "Школа") Color(0xFF2A2A35) else Color.Transparent).clickable { selectedMode = "Школа" }.padding(8.dp)) {
+                        RadioButton(selected = selectedMode == "Школа", onClick = { selectedMode = "Школа" }, colors = RadioButtonDefaults.colors(selectedColor = primaryColor, unselectedColor = SubTextColor))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Школа", color = TextColor, fontWeight = FontWeight.Bold)
                     }
                     Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (selectedMode == "Колледж") Color(0xFF2A2A35) else Color.Transparent).clickable { selectedMode = "Колледж" }.padding(8.dp)
-                    ) {
-                        RadioButton(
-                            selected = selectedMode == "Колледж",
-                            onClick = { selectedMode = "Колледж" },
-                            colors = RadioButtonDefaults.colors(selectedColor = primaryColor, unselectedColor = SubTextColor)
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (selectedMode == "Колледж") Color(0xFF2A2A35) else Color.Transparent).clickable { selectedMode = "Колледж" }.padding(8.dp)) {
+                        RadioButton(selected = selectedMode == "Колледж", onClick = { selectedMode = "Колледж" }, colors = RadioButtonDefaults.colors(selectedColor = primaryColor, unselectedColor = SubTextColor))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Колледж", color = TextColor, fontWeight = FontWeight.Bold)
                     }
                 }
             },
-            confirmButton = {
-                TextButton(onClick = { showModeDialog = false }) {
-                    Text("Готово", color = primaryColor, fontWeight = FontWeight.Bold)
-                }
-            }
+            confirmButton = { TextButton(onClick = { showModeDialog = false }) { Text("Готово", color = primaryColor, fontWeight = FontWeight.Bold) } }
         )
     }
 
     if (showThemeDialog) {
         var knobPos by remember { mutableStateOf(Offset.Zero) }
         var pickedColor by remember { mutableStateOf(primaryColor) }
-        
+        var winterMode by remember { mutableStateOf(false) }
+        var liquidGlass by remember { mutableStateOf(true) }
+        var glassTransparency by remember { mutableStateOf(0.42f) }
+        var appBg by remember { mutableStateOf("Ночной космос") }
+        var textSize by remember { mutableStateOf(1.0f) }
+        var animations by remember { mutableStateOf(true) }
+        var cardRounding by remember { mutableStateOf("Обычное") }
+        var compactCards by remember { mutableStateOf(false) }
+
         AlertDialog(
             onDismissRequest = { showThemeDialog = false },
             shape = RoundedCornerShape(24.dp),
             containerColor = GlobalSurfaceColor,
-            title = { Text("Оформление", color = TextColor, fontWeight = FontWeight.Bold) },
+            title = { Text("Оформление приложения", color = TextColor, fontWeight = FontWeight.Bold) },
             text = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Проведи пальцем по кругу, чтобы выбрать цвет", color = SubTextColor, modifier = Modifier.fillMaxWidth())
-                    Spacer(modifier = Modifier.height(16.dp))
-                    
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
-                        Canvas(
-                            modifier = Modifier
-                                .size(220.dp)
-                                .pointerInput(Unit) {
-                                    detectDragGestures { change, _ ->
-                                        val center = Offset(size.width / 2f, size.height / 2f)
-                                        val pos = change.position
-                                        val dx = pos.x - center.x
-                                        val dy = pos.y - center.y
-                                        val dist = sqrt(dx * dx + dy * dy)
-                                        val radius = size.width / 2f
-                                        
-                                        if (dist <= radius && dist >= radius * 0.5f) {
-                                            val angle = atan2(dy, dx)
-                                            var degrees = Math.toDegrees(angle.toDouble()).toFloat()
-                                            if (degrees < 0) degrees += 360f
-                                            
-                                            pickedColor = Color.hsv(degrees, 1f, 1f)
-                                            
-                                            val clampedDist = dist.coerceIn(radius * 0.5f, radius)
-                                            knobPos = Offset(center.x + clampedDist * cos(angle), center.y + clampedDist * sin(angle))
-                                        }
-                                    }
-                                }
-                        ) {
-                            val radius = size.width / 2f
-                            val center = Offset(size.width / 2f, size.height / 2f)
-                            val innerRadius = radius * 0.5f
-                            val centerCircleRadius = radius * 0.35f
-
-                            drawCircle(
-                                brush = Brush.sweepGradient(
-                                    listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
-                                )
-                            )
-                            drawCircle(color = Color(0xFF1E1E28), radius = innerRadius)
-                            drawCircle(color = pickedColor, radius = centerCircleRadius)
-
-                            if (knobPos != Offset.Zero) {
-                                drawCircle(color = Color.White, radius = 14.dp.toPx(), center = knobPos)
-                                drawCircle(color = pickedColor, radius = 10.dp.toPx(), center = knobPos)
-                            }
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text("ПРЕДПРОСМОТР", color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Box(modifier = Modifier.fillMaxWidth().height(100.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF3A3A45))) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text("SCHOOL WIDGET", color = SubTextColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text("Предпросмотр стекла", color = TextColor, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Text("Полупрозрачные карточки", color = SubTextColor, fontSize = 12.sp)
                         }
                     }
                     
                     Spacer(modifier = Modifier.height(16.dp))
-                    
-                    Text(
-                        text = String.format("#%06X", 0xFFFFFF and pickedColor.toArgb()),
-                        color = SubTextColor,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Text("АКЦЕНТНЫЙ ЦВЕТ", color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        val colors = listOf(Color(0xFF8B78E6), Color(0xFF6BE6FF), Color(0xFF4CAF50), Color(0xFFFF9800), Color(0xFFE91E63), Color.White)
+                        colors.forEach { c ->
+                            Box(modifier = Modifier.size(24.dp).clip(CircleShape).background(c).clickable { pickedColor = c })
+                        }
+                    }
 
                     Spacer(modifier = Modifier.height(16.dp))
+                    Text("СВОЙ ЦВЕТ · ЦВЕТОВОЙ КРУГ", color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
+                        Canvas(
+                            modifier = Modifier.size(180.dp).pointerInput(Unit) {
+                                detectDragGestures { change, _ ->
+                                    val center = Offset(size.width / 2f, size.height / 2f)
+                                    val pos = change.position
+                                    val dx = pos.x - center.x
+                                    val dy = pos.y - center.y
+                                    val dist = sqrt(dx * dx + dy * dy)
+                                    val radius = size.width / 2f
+                                    if (dist <= radius && dist >= radius * 0.5f) {
+                                        val angle = atan2(dy, dx)
+                                        var degrees = Math.toDegrees(angle.toDouble()).toFloat()
+                                        if (degrees < 0) degrees += 360f
+                                        pickedColor = Color.hsv(degrees, 1f, 1f)
+                                        val clampedDist = dist.coerceIn(radius * 0.5f, radius)
+                                        knobPos = Offset(center.x + clampedDist * cos(angle), center.y + clampedDist * sin(angle))
+                                    }
+                                }
+                            }
+                        ) {
+                            val radius = size.width / 2f
+                            val innerRadius = radius * 0.5f
+                            drawCircle(brush = Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)))
+                            drawCircle(color = GlobalSurfaceColor, radius = innerRadius)
+                            drawCircle(color = pickedColor, radius = radius * 0.35f)
+                            if (knobPos != Offset.Zero) {
+                                drawCircle(color = Color.White, radius = 12.dp.toPx(), center = knobPos)
+                                drawCircle(color = pickedColor, radius = 8.dp.toPx(), center = knobPos)
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text("СЕЗОННОЕ ОФОРМЛЕНИЕ", color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("❄️ Зимний дизайн", color = TextColor)
+                        Switch(checked = winterMode, onCheckedChange = { winterMode = it })
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text("ЭФФЕКТЫ ПРИЛОЖЕНИЯ", color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("Жидкое стекло", color = TextColor)
+                        Switch(checked = liquidGlass, onCheckedChange = { liquidGlass = it })
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("ПРОЗРАЧНОСТЬ СТЕКЛА", color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("${(glassTransparency * 100).toInt()}%", color = TextColor, fontWeight = FontWeight.Bold)
+                    Slider(value = glassTransparency, onValueChange = { glassTransparency = it })
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("ФОН ПРИЛОЖЕНИЯ", color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    val bgs = listOf("Ночной космос", "Холодный океан", "Фиолетовый сумрак")
+                    bgs.forEach { bg ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { appBg = bg }.padding(vertical = 4.dp)) {
+                            RadioButton(selected = appBg == bg, onClick = { appBg = bg }, colors = RadioButtonDefaults.colors(selectedColor = primaryColor, unselectedColor = SubTextColor))
+                            Text(bg, color = TextColor)
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("РАЗМЕР ТЕКСТА ПРИЛОЖЕНИЯ", color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("${(textSize * 100).toInt()}%", color = TextColor, fontWeight = FontWeight.Bold)
+                    Slider(value = textSize, onValueChange = { textSize = it }, valueRange = 0.8f..1.5f)
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("АНИМАЦИИ", color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("Плавные переходы", color = TextColor)
+                        Switch(checked = animations, onCheckedChange = { animations = it })
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("СКРУГЛЕНИЕ КАРТОЧЕК", color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        listOf("Мягкое", "Обычное", "Сильное").forEach { r ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(selected = cardRounding == r, onClick = { cardRounding = r }, colors = RadioButtonDefaults.colors(selectedColor = primaryColor, unselectedColor = SubTextColor))
+                                Text(r, color = TextColor, fontSize = 12.sp)
+                            }
+                        }
+                    }
                     
-                    Button(
-                        onClick = { 
-                            onColorChange(pickedColor)
-                            showThemeDialog = false 
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = pickedColor),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("ПРИМЕНИТЬ", color = Color.White)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("Компактные карточки", color = TextColor)
+                        Switch(checked = compactCards, onCheckedChange = { compactCards = it })
+                    }
+                    
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { 
+                    onColorChange(pickedColor)
+                    showThemeDialog = false 
+                }) { Text("ПРИМЕНИТЬ", color = primaryColor, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showThemeDialog = false }) { Text("ОТМЕНА", color = SubTextColor) }
+            }
+        )
+    }
+
+    if (showWidgetSettingsDialog) {
+        val context = LocalContext.current
+        val prefs = context.getSharedPreferences("piroshki_prefs", Context.MODE_PRIVATE)
+        
+        var widgetType by remember { mutableStateOf("Классический") }
+        var widgetColor by remember { mutableStateOf(Color(0xFF2CF287)) }
+        var liquidGlass by remember { mutableStateOf(true) }
+        var showNowNext by remember { mutableStateOf(true) }
+        var showDate by remember { mutableStateOf(true) }
+        var showDots by remember { mutableStateOf(true) }
+        var textSize by remember { mutableStateOf("Обычный") }
+
+        AlertDialog(
+            onDismissRequest = { showWidgetSettingsDialog = false },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = GlobalSurfaceColor,
+            title = { Text("Настройка виджета", color = TextColor, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text("ПРЕДПРОСМОТР", color = SubTextColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Box(modifier = Modifier.fillMaxWidth().height(100.dp).clip(RoundedCornerShape(16.dp)).background(widgetColor)) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text("• SCHOOL WIDGET", color = Color.White.copy(alpha=0.8f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text("Математика", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Text("08:30 — 09:15", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("Начнётся через 12 минут", color = Color.White.copy(alpha=0.8f), fontSize = 10.sp)
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text("ВИД ВИДЖЕТА", color = SubTextColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = widgetType == "Классический", onClick = { widgetType = "Классический" }, colors = RadioButtonDefaults.colors(selectedColor = widgetColor, unselectedColor = SubTextColor))
+                        Text("Классический — текущий дизайн", color = TextColor)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = widgetType == "Следующий", onClick = { widgetType = "Следующий" }, colors = RadioButtonDefaults.colors(selectedColor = widgetColor, unselectedColor = SubTextColor))
+                        Text("Следующий урок — как на примере", color = TextColor)
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("СВОЙ ЦВЕТ · ПОВЕРНИ КРУГ", color = SubTextColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
+                        Canvas(modifier = Modifier.size(150.dp)) {
+                            drawCircle(brush = Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)))
+                            drawCircle(color = GlobalSurfaceColor, radius = size.width / 4f)
+                            drawCircle(color = widgetColor, radius = size.width / 6f)
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("Цвет: ${String.format("#%06X", 0xFFFFFF and widgetColor.toArgb())}", color = SubTextColor, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text("ЭФФЕКТ ФОНА", color = SubTextColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("Жидкое стекло (Полупрозрачный фон)", color = TextColor)
+                        Switch(checked = liquidGlass, onCheckedChange = { liquidGlass = it })
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text("ЭЛЕМЕНТЫ ВИДЖЕТА", color = SubTextColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("Показывать блок «Сейчас / Дальше»", color = TextColor)
+                        Switch(checked = showNowNext, onCheckedChange = { showNowNext = it })
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("Показывать дату и день недели", color = TextColor)
+                        Switch(checked = showDate, onCheckedChange = { showDate = it })
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("Показывать точки недели", color = TextColor)
+                        Switch(checked = showDots, onCheckedChange = { showDots = it })
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text("РАЗМЕР ТЕКСТА", color = SubTextColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Маленький", "Обычный", "Крупный").forEach { s ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(selected = textSize == s, onClick = { textSize = s }, colors = RadioButtonDefaults.colors(selectedColor = widgetColor, unselectedColor = SubTextColor))
+                                Text(s, color = TextColor, fontSize = 12.sp)
+                            }
+                        }
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showThemeDialog = false }) {
-                    Text("ЗАКРЫТЬ", color = SubTextColor)
-                }
+                TextButton(onClick = { 
+                    prefs.edit()
+                        .putInt("widget_color", widgetColor.toArgb())
+                        .putBoolean("widget_show_now_next", showNowNext)
+                        .putBoolean("widget_show_date", showDate)
+                        .apply()
+                    
+                    val scope = CoroutineScope(Dispatchers.Main)
+                    scope.launch { SchoolWidget().updateAll(context) }
+                    
+                    showWidgetSettingsDialog = false 
+                }) { Text("СОХРАНИТЬ", color = widgetColor, fontWeight = FontWeight.Bold) }
             }
         )
     }
@@ -603,12 +746,8 @@ fun SettingsScreen(primaryColor: Color, onColorChange: (Color) -> Unit) {
             shape = RoundedCornerShape(24.dp),
             containerColor = GlobalSurfaceColor,
             title = { Text("В разработке", color = TextColor, fontWeight = FontWeight.Bold) },
-            text = { Text("Функции экспорта и импорта файлов находятся в разработке. Пока что приложение сохраняет все данные автоматически при добавлении или удалении урока.", color = SubTextColor) },
-            confirmButton = {
-                TextButton(onClick = { showInfoDialog = false }) {
-                    Text("Понятно", color = primaryColor)
-                }
-            }
+            text = { Text("Функции экспорта и импорта файлов находятся в разработке. Пока что приложение сохраняет все данные автоматически.", color = SubTextColor) },
+            confirmButton = { TextButton(onClick = { showInfoDialog = false }) { Text("Понятно", color = primaryColor) } }
         )
     }
 }
