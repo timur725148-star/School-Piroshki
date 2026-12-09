@@ -3,6 +3,7 @@ package com.piroshki.school
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -17,6 +18,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -94,14 +97,68 @@ fun MainScreen() {
 // --- ЭКРАН РАСПИСАНИЯ ---
 @Composable
 fun ScheduleScreen() {
-    val lessons = remember { mutableStateListOf(
-        "13:00–13:40" to "Физическая культура",
-        "13:45–14:25" to "Русский язык",
-        "14:35–15:15" to "Английский язык",
-        "15:30–16:10" to "Литература"
-    ) }
     val days = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
-    var selectedDay by remember { mutableStateOf("Ср") }
+    var selectedDay by remember { mutableStateOf("Ср") } // По умолчанию открыта Среда
+
+    // ТВОЕ РАСПИСАНИЕ ПО ДНЯМ (можно менять прямо тут)
+    val initialSchedule = mapOf(
+        "Пн" to listOf(
+            "13:00–13:40" to "Биология",
+            "13:45–14:25" to "Разговор о важном",
+            "14:35–15:15" to "Русский язык",
+            "15:30–16:10" to "Физическая культура",
+            "16:25–17:05" to "История",
+            "17:15–17:55" to "Алгебра",
+            "18:00–18:40" to "Физика"
+        ),
+        "Вт" to listOf(
+            "13:00–13:40" to "Английский язык",
+            "14:35–15:15" to "Русский язык",
+            "15:30–16:10" to "Информатика",
+            "16:25–17:05" to "География",
+            "17:15–17:55" to "Алгебра",
+            "18:00–18:40" to "ИЗО"
+        ),
+        "Ср" to listOf(
+            "13:00–13:40" to "Физическая культура",
+            "13:45–14:25" to "Русский язык",
+            "14:35–15:15" to "Английский язык",
+            "15:30–16:10" to "Литература",
+            "16:25–17:05" to "География",
+            "17:15–17:55" to "Алгебра",
+            "18:00–18:40" to "Геометрия"
+        ),
+        "Чт" to listOf(
+            "13:00–13:40" to "Физическая культура",
+            "13:45–14:25" to "Горизонты",
+            "14:35–15:15" to "Английский язык",
+            "15:30–16:10" to "История",
+            "16:25–17:05" to "Физика",
+            "17:15–17:55" to "Геометрия"
+        ),
+        "Пт" to listOf(
+            "12:20–13:00" to "Музыка",
+            "13:00–13:40" to "Труд",
+            "13:45–14:25" to "Труд",
+            "14:35–15:15" to "История",
+            "15:30–16:10" to "Литература",
+            "16:25–17:05" to "Русский язык",
+            "17:15–17:55" to "Вероятность и статистика"
+        ),
+        "Сб" to emptyList(),
+        "Вс" to emptyList()
+    )
+
+    // Делаем расписание изменяемым (чтобы можно было удалять и добавлять)
+    val weekSchedule = remember {
+        val map = mutableStateMapOf<String, SnapshotStateList<Pair<String, String>>>()
+        initialSchedule.forEach { (day, lessons) ->
+            map[day] = mutableStateListOf(*lessons.toTypedArray())
+        }
+        map
+    }
+
+    val currentLessons = weekSchedule[selectedDay] ?: emptyList()
 
     var showDialog by remember { mutableStateOf(false) }
     var newTime by remember { mutableStateOf("") }
@@ -113,16 +170,18 @@ fun ScheduleScreen() {
         
         Spacer(modifier = Modifier.height(16.dp))
         
+        // Карточка текущего дня
         Card(colors = CardDefaults.cardColors(containerColor = SurfaceColor), shape = RoundedCornerShape(16.dp)) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("ТВОЙ ШКОЛЬНЫЙ ДЕНЬ", color = PrimaryColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text("Среда, 9 декабря", color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("7 занятий · На сегодня все уроки завершены", color = SubTextColor, fontSize = 14.sp)
+                Text("Выбран: $selectedDay", color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("${currentLessons.size} занятий", color = SubTextColor, fontSize = 14.sp)
             }
         }
         
         Spacer(modifier = Modifier.height(16.dp))
 
+        // Дни недели
         Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
             days.forEach { day ->
                 val isSelected = day == selectedDay
@@ -141,6 +200,7 @@ fun ScheduleScreen() {
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        // Кнопки
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
             Button(
                 onClick = { showDialog = true },
@@ -164,27 +224,32 @@ fun ScheduleScreen() {
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        lessons.forEachIndexed { index, lesson ->
-            Card(
-                colors = CardDefaults.cardColors(containerColor = SurfaceColor),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+        // Список уроков на выбранный день
+        if (currentLessons.isEmpty()) {
+            Text("В этот день уроков нет", color = SubTextColor, modifier = Modifier.padding(16.dp))
+        } else {
+            currentLessons.forEachIndexed { index, lesson ->
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = SurfaceColor),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(modifier = Modifier.width(4.dp).height(40.dp).background(PrimaryColor, RoundedCornerShape(2.dp)))
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(lesson.first, color = TextColor, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                            Text(lesson.second, color = TextColor, fontSize = 16.sp)
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(modifier = Modifier.width(4.dp).height(40.dp).background(PrimaryColor, RoundedCornerShape(2.dp)))
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text(lesson.first, color = TextColor, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                Text(lesson.second, color = TextColor, fontSize = 16.sp)
+                            }
                         }
-                    }
-                    IconButton(onClick = { lessons.removeAt(index) }) {
-                        Icon(Icons.Filled.Close, contentDescription = "Delete", tint = Color(0xFFFF6B6B))
+                        IconButton(onClick = { weekSchedule[selectedDay]?.removeAt(index) }) {
+                            Icon(Icons.Filled.Close, contentDescription = "Delete", tint = Color(0xFFFF6B6B))
+                        }
                     }
                 }
             }
@@ -192,12 +257,13 @@ fun ScheduleScreen() {
         Spacer(modifier = Modifier.height(80.dp))
     }
 
+    // Окно добавления
     if (showDialog) {
         AlertDialog(
             onDismissRequest = { showDialog = false },
             shape = RoundedCornerShape(24.dp),
             containerColor = SurfaceColor,
-            title = { Text("Новый урок", color = TextColor, fontWeight = FontWeight.Bold) },
+            title = { Text("Новый урок на $selectedDay", color = TextColor, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
                     OutlinedTextField(
@@ -232,7 +298,7 @@ fun ScheduleScreen() {
             confirmButton = {
                 TextButton(onClick = {
                     if (newTime.isNotBlank() && newSubject.isNotBlank()) {
-                        lessons.add(newTime to newSubject)
+                        weekSchedule[selectedDay]?.add(newTime to newSubject)
                         newTime = ""
                         newSubject = ""
                         showDialog = false
@@ -287,7 +353,7 @@ fun OverviewScreen() {
                                         .fillMaxWidth(count / 7f)
                                         .fillMaxHeight()
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(PrimaryColor, Color(0xFF6BE6FF))))
+                                        .background(Brush.horizontalGradient(listOf(PrimaryColor, Color(0xFF6BE6FF))))
                                 )
                             }
                         }
@@ -362,13 +428,14 @@ fun WidgetScreen() {
 fun SettingsScreen() {
     var showModeDialog by remember { mutableStateOf(false) }
     var showThemeDialog by remember { mutableStateOf(false) }
+    var selectedMode by remember { mutableStateOf("Школа") }
     
     Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
         Text("Настройки", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TextColor)
         Text("Всё управление приложением в одном месте", color = SubTextColor, fontSize = 14.sp)
         Spacer(modifier = Modifier.height(24.dp))
 
-        SettingItem("Режим обучения", "Школа · обычное расписание") { showModeDialog = true }
+        SettingItem("Режим обучения", "$selectedMode · обычное расписание") { showModeDialog = true }
         
         Spacer(modifier = Modifier.height(16.dp))
         Text("ВНЕШНИЙ ВИД", color = PrimaryColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -398,28 +465,57 @@ fun SettingsScreen() {
         Spacer(modifier = Modifier.height(80.dp))
     }
 
-    // Окно выбора режима обучения
+    // Окно выбора режима обучения (Кружочки)
     if (showModeDialog) {
         AlertDialog(
             onDismissRequest = { showModeDialog = false },
             shape = RoundedCornerShape(24.dp),
             containerColor = SurfaceColor,
             title = { Text("Режим обучения", color = TextColor, fontWeight = FontWeight.Bold) },
-            text = { Text("Выбери, как будет отображаться расписание.", color = SubTextColor) },
-            confirmButton = {
-                TextButton(onClick = { showModeDialog = false }) {
-                    Text("Школа", color = PrimaryColor, fontWeight = FontWeight.Bold)
+            text = {
+                Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (selectedMode == "Школа") Color(0xFF2A2A35) else Color.Transparent).clickable { selectedMode = "Школа" }.padding(8.dp)
+                    ) {
+                        RadioButton(
+                            selected = selectedMode == "Школа",
+                            onClick = { selectedMode = "Школа" },
+                            colors = RadioButtonDefaults.colors(selectedColor = PrimaryColor, unselectedColor = SubTextColor)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column {
+                            Text("Школа", color = TextColor, fontWeight = FontWeight.Bold)
+                            Text("Обычное расписание уроков", color = SubTextColor, fontSize = 12.sp)
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (selectedMode == "Колледж") Color(0xFF2A2A35) else Color.Transparent).clickable { selectedMode = "Колледж" }.padding(8.dp)
+                    ) {
+                        RadioButton(
+                            selected = selectedMode == "Колледж",
+                            onClick = { selectedMode = "Колледж" },
+                            colors = RadioButtonDefaults.colors(selectedColor = PrimaryColor, unselectedColor = SubTextColor)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column {
+                            Text("Колледж", color = TextColor, fontWeight = FontWeight.Bold)
+                            Text("Расписание пар", color = SubTextColor, fontSize = 12.sp)
+                        }
+                    }
                 }
             },
-            dismissButton = {
+            confirmButton = {
                 TextButton(onClick = { showModeDialog = false }) {
-                    Text("Колледж", color = PrimaryColor)
+                    Text("Готово", color = PrimaryColor, fontWeight = FontWeight.Bold)
                 }
             }
         )
     }
 
-    // Окно оформления
+    // Окно оформления с ЦВЕТОВЫМ КРУГОМ
     if (showThemeDialog) {
         AlertDialog(
             onDismissRequest = { showThemeDialog = false },
@@ -427,20 +523,35 @@ fun SettingsScreen() {
             containerColor = SurfaceColor,
             title = { Text("Оформление", color = TextColor, fontWeight = FontWeight.Bold) },
             text = {
-                Column {
-                    Text("Выбери акцентный цвет:", color = SubTextColor)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Выбери акцентный цвет:", color = SubTextColor, modifier = Modifier.fillMaxWidth())
                     Spacer(modifier = Modifier.height(16.dp))
-                    Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        val colors = listOf(Color(0xFF8B78E6), Color(0xFF6BE6FF), Color(0xFF4CAF50), Color(0xFFFF9800), Color(0xFFE91E63))
-                        colors.forEach { color ->
-                            Box(modifier = Modifier.size(36.dp).clip(CircleShape).background(color).clickable { showThemeDialog = false })
+                    
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
+                        Canvas(modifier = Modifier.size(200.dp)) {
+                            val colors = listOf(Color.Red, Color.Magenta, Color.Blue, Color.Cyan, Color.Green, Color.Yellow, Color.Red)
+                            drawCircle(brush = Brush.sweepGradient(colors))
+                            drawCircle(color = SurfaceColor, radius = size.minDimension / 3.5f)
+                            drawCircle(color = Color.White, radius = 12.dp.toPx(), center = Offset(size.width / 2, 10.dp.toPx()))
+                            drawCircle(color = PrimaryColor, radius = 8.dp.toPx(), center = Offset(size.width / 2, 10.dp.toPx()))
                         }
+                    }
+                    
+                    Spacer(modifier = Modifier.height(16.dp))
+                    
+                    Button(
+                        onClick = { showThemeDialog = false },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Применить", color = Color.White)
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showThemeDialog = false }) {
-                    Text("Закрыть", color = PrimaryColor)
+                    Text("Закрыть", color = SubTextColor)
                 }
             }
         )
