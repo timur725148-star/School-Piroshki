@@ -23,27 +23,39 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlin.math.*
 
 var GlobalBgColor = Color(0xFF12121A)
 var GlobalSurfaceColor = Color(0xFF1E1E28)
-var GlobalPrimaryColor = Color(0xFF8B78E6)
+var DefaultPrimaryColor = Color(0xFF8B78E6)
 val TextColor = Color.White
 val SubTextColor = Color(0xFF9E9EA7)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        
+        // УБИРАЕМ БЕЛУЮ ПОЛОСУ СНИЗУ (делаем системные панели темными)
+        window.navigationBarColor = android.graphics.Color.parseColor("#12121A")
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        val insetsController = WindowCompat.getInsetsController(window, window.decorView)
+        insetsController.isAppearanceLightNavigationBars = false
+        insetsController.isAppearanceLightStatusBars = false
+
         setContent {
-            var themeColor by remember { mutableStateOf(GlobalPrimaryColor) }
+            val prefs = getSharedPreferences("piroshki_prefs", Context.MODE_PRIVATE)
+            val savedColorInt = prefs.getInt("theme_color", DefaultPrimaryColor.toArgb())
+            var themeColor by remember { mutableStateOf(Color(savedColorInt)) }
             
             MaterialTheme(
                 colorScheme = darkColorScheme(
@@ -52,7 +64,10 @@ class MainActivity : ComponentActivity() {
                     surface = GlobalSurfaceColor
                 )
             ) {
-                MainScreen(themeColor, onColorChange = { themeColor = it })
+                MainScreen(themeColor, onColorChange = { newColor ->
+                    themeColor = newColor
+                    prefs.edit().putInt("theme_color", newColor.toArgb()).apply()
+                })
             }
         }
     }
@@ -110,15 +125,17 @@ fun ScheduleScreen(primaryColor: Color) {
     val prefs = context.getSharedPreferences("piroshki_prefs", Context.MODE_PRIVATE)
     
     val days = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+    val fullDays = mapOf(
+        "Пн" to "Понедельник", "Вт" to "Вторник", "Ср" to "Среда",
+        "Чт" to "Четверг", "Пт" to "Пятница", "Сб" to "Суббота", "Вс" to "Воскресенье"
+    )
     var selectedDay by remember { mutableStateOf("Ср") }
 
-    // Загрузка из памяти или стандартное расписание
     val weekSchedule = remember {
         val map = mutableStateMapOf<String, SnapshotStateList<Pair<String, String>>>()
         val savedJson = prefs.getString("schedule_json", null)
         
         if (savedJson != null) {
-            // Если есть сохранение, загружаем его
             val type = object : TypeToken<Map<String, List<List<String>>>>() {}.type
             val loadedMap: Map<String, List<List<String>>> = Gson().fromJson(savedJson, type)
             loadedMap.forEach { (day, lessons) ->
@@ -127,7 +144,6 @@ fun ScheduleScreen(primaryColor: Color) {
                 }
             }
         } else {
-            // Если сохранения нет, ставим твое расписание
             val initialSchedule = mapOf(
                 "Пн" to listOf("13:00–13:40" to "Биология", "13:45–14:25" to "Разговор о важном", "14:35–15:15" to "Русский язык", "15:30–16:10" to "Физическая культура", "16:25–17:05" to "История", "17:15–17:55" to "Алгебра", "18:00–18:40" to "Физика"),
                 "Вт" to listOf("13:00–13:40" to "Английский язык", "14:35–15:15" to "Русский язык", "15:30–16:10" to "Информатика", "16:25–17:05" to "География", "17:15–17:55" to "Алгебра", "18:00–18:40" to "ИЗО"),
@@ -144,7 +160,6 @@ fun ScheduleScreen(primaryColor: Color) {
         map
     }
 
-    // Функция сохранения в память
     fun saveSchedule() {
         val mapToSave = weekSchedule.mapValues { (_, lessons) ->
             lessons.map { listOf(it.first, it.second) }
@@ -166,7 +181,7 @@ fun ScheduleScreen(primaryColor: Color) {
         Card(colors = CardDefaults.cardColors(containerColor = GlobalSurfaceColor), shape = RoundedCornerShape(16.dp)) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("ТВОЙ ШКОЛЬНЫЙ ДЕНЬ", color = primaryColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text("Выбран: $selectedDay", color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(fullDays[selectedDay] ?: selectedDay, color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Text("${currentLessons.size} занятий", color = SubTextColor, fontSize = 14.sp)
             }
         }
@@ -238,7 +253,7 @@ fun ScheduleScreen(primaryColor: Color) {
                         }
                         IconButton(onClick = { 
                             weekSchedule[selectedDay]?.removeAt(index) 
-                            saveSchedule() // Сохраняем при удалении
+                            saveSchedule()
                         }) {
                             Icon(Icons.Filled.Close, contentDescription = "Delete", tint = Color(0xFFFF6B6B))
                         }
@@ -254,7 +269,7 @@ fun ScheduleScreen(primaryColor: Color) {
             onDismissRequest = { showDialog = false },
             shape = RoundedCornerShape(24.dp),
             containerColor = GlobalSurfaceColor,
-            title = { Text("Новый урок на $selectedDay", color = TextColor, fontWeight = FontWeight.Bold) },
+            title = { Text("Новый урок на ${fullDays[selectedDay]}", color = TextColor, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
                     OutlinedTextField(
@@ -290,7 +305,7 @@ fun ScheduleScreen(primaryColor: Color) {
                 TextButton(onClick = {
                     if (newTime.isNotBlank() && newSubject.isNotBlank()) {
                         weekSchedule[selectedDay]?.add(newTime to newSubject)
-                        saveSchedule() // Сохраняем при добавлении
+                        saveSchedule()
                         newTime = ""
                         newSubject = ""
                         showDialog = false
@@ -500,7 +515,7 @@ fun SettingsScreen(primaryColor: Color, onColorChange: (Color) -> Unit) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
                         Canvas(
                             modifier = Modifier
-                                .size(200.dp)
+                                .size(220.dp)
                                 .pointerInput(Unit) {
                                     detectDragGestures { change, _ ->
                                         val center = Offset(size.width / 2f, size.height / 2f)
@@ -510,10 +525,12 @@ fun SettingsScreen(primaryColor: Color, onColorChange: (Color) -> Unit) {
                                         val dist = sqrt(dx * dx + dy * dy)
                                         val radius = size.width / 2f
                                         
-                                        if (dist <= radius && dist >= radius * 0.4f) {
+                                        if (dist <= radius) {
                                             val angle = atan2(dy, dx)
-                                            val hue = (Math.toDegrees(angle.toDouble()) + 360) % 360
-                                            pickedColor = Color.hsv(hue.toFloat(), 1f, 1f)
+                                            val degrees = Math.toDegrees(angle.toDouble()).toFloat()
+                                            val hue = (degrees + 360f) % 360f
+                                            
+                                            pickedColor = Color.hsv(hue, 1f, 1f)
                                             
                                             val clampedDist = dist.coerceAtMost(radius)
                                             knobPos = Offset(center.x + clampedDist * cos(angle), center.y + clampedDist * sin(angle))
@@ -523,25 +540,33 @@ fun SettingsScreen(primaryColor: Color, onColorChange: (Color) -> Unit) {
                         ) {
                             val radius = size.width / 2f
                             val center = Offset(size.width / 2f, size.height / 2f)
+                            val innerRadius = radius * 0.5f
+                            val centerCircleRadius = radius * 0.35f
 
-                            // Сам круг с градиентом
-                            drawCircle(brush = Brush.sweepGradient(listOf(Color.Red, Color.Magenta, Color.Blue, Color.Cyan, Color.Green, Color.Yellow, Color.Red)))
-                            
-                            // Внутренний круг (пустота)
-                            drawCircle(color = GlobalSurfaceColor, radius = radius * 0.4f)
+                            drawCircle(
+                                brush = Brush.sweepGradient(
+                                    listOf(Color.Red, Color.Magenta, Color.Blue, Color.Cyan, Color.Green, Color.Yellow, Color.Red)
+                                )
+                            )
+                            drawCircle(color = Color(0xFF1E1E28), radius = innerRadius)
+                            drawCircle(color = pickedColor, radius = centerCircleRadius)
 
-                            // Ползунок (белая точка)
                             if (knobPos != Offset.Zero) {
-                                drawCircle(color = Color.White, radius = 12.dp.toPx(), center = knobPos)
-                                drawCircle(color = pickedColor, radius = 8.dp.toPx(), center = knobPos)
-                            } else {
-                                // Если не двигали, показываем где-то сверху
-                                drawCircle(color = Color.White, radius = 12.dp.toPx(), center = Offset(center.x, 10.dp.toPx()))
-                                drawCircle(color = pickedColor, radius = 8.dp.toPx(), center = Offset(center.x, 10.dp.toPx()))
+                                drawCircle(color = Color.White, radius = 14.dp.toPx(), center = knobPos)
+                                drawCircle(color = pickedColor, radius = 10.dp.toPx(), center = knobPos)
                             }
                         }
                     }
                     
+                    Spacer(modifier = Modifier.height(16.dp))
+                    
+                    Text(
+                        text = String.format("#%06X", 0xFFFFFF and pickedColor.toArgb()),
+                        color = SubTextColor,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+
                     Spacer(modifier = Modifier.height(16.dp))
                     
                     Button(
@@ -553,13 +578,13 @@ fun SettingsScreen(primaryColor: Color, onColorChange: (Color) -> Unit) {
                         colors = ButtonDefaults.buttonColors(containerColor = pickedColor),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Применить цвет", color = Color.White)
+                        Text("ПРИМЕНИТЬ", color = Color.White)
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showThemeDialog = false }) {
-                    Text("Закрыть", color = SubTextColor)
+                    Text("ЗАКРЫТЬ", color = SubTextColor)
                 }
             }
         )
