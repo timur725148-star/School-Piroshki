@@ -3,6 +3,7 @@
 
     <application
         android:allowBackup="true"
+        android:icon="@drawable/file_00000000a3bc81f5952a23bcfdcac78d"
         android:label="School Piroshki"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
