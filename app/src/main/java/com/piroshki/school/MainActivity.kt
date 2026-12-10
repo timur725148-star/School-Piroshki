@@ -5,7 +5,6 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -46,15 +45,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
-import androidx.glance.appwidget.updateAll
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlin.math.*
 
 val TextColor = Color.White
@@ -70,14 +64,6 @@ class MainActivity : ComponentActivity() {
         insetsController.isAppearanceLightNavigationBars = false
         insetsController.isAppearanceLightStatusBars = false
 
-        // 1. Запрашиваем разрешение на уведомления (для Android 13+)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 101)
-            }
-        }
-
-        // 2. Запрашиваем разрешение на ТОЧНЫЕ БУДИЛЬНИКИ
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
             if (!alarmManager.canScheduleExactAlarms()) {
@@ -88,7 +74,6 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // 3. Запрашиваем разрешение на работу БЕЗ ОГРАНИЧЕНИЙ БАТАРЕИ
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
             if (!powerManager.isIgnoringBatteryOptimizations(packageName)) {
@@ -99,19 +84,14 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // 4. ЗАПУСКАЕМ СЕРВИС ТОЧНОГО ВРЕМЕНИ
-        val serviceIntent = Intent(this, WidgetUpdateService::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(serviceIntent)
-        } else {
-            startService(serviceIntent)
-        }
-
         setContent {
             val prefs = getSharedPreferences("piroshki_prefs", Context.MODE_PRIVATE)
             
             LaunchedEffect(Unit) {
-                val intent = Intent(this@MainActivity, SchoolWidgetReceiver::class.java)
+                val intent = Intent(this@MainActivity, SchoolWidgetProvider::class.java)
+                intent.action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                val ids = AppWidgetManager.getInstance(this@MainActivity).getAppWidgetIds(ComponentName(this@MainActivity, SchoolWidgetProvider::class.java))
+                intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
                 sendBroadcast(intent)
             }
 
@@ -305,7 +285,10 @@ fun ScheduleScreen(primaryColor: Color, surfaceColor: Color, compactCards: Boole
 
         prefs.edit().putString("schedule_json", root.toString()).apply()
         
-        val intent = Intent(context, SchoolWidgetReceiver::class.java)
+        val intent = Intent(context, SchoolWidgetProvider::class.java)
+        intent.action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+        val ids = AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, SchoolWidgetProvider::class.java))
+        intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
         context.sendBroadcast(intent)
     }
 
@@ -492,7 +475,7 @@ fun WidgetScreen(primaryColor: Color, surfaceColor: Color) {
         Button(
             onClick = { 
                 val appWidgetManager = AppWidgetManager.getInstance(context)
-                val myProvider = ComponentName(context, SchoolWidgetReceiver::class.java)
+                val myProvider = ComponentName(context, SchoolWidgetProvider::class.java)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && appWidgetManager.isRequestPinAppWidgetSupported) {
                     appWidgetManager.requestPinAppWidget(myProvider, null, null)
                 }
@@ -896,7 +879,10 @@ fun SettingsScreen(
                         .putInt("widget_opacity", widgetOpacity.toInt())
                         .apply()
                     
-                    val intent = Intent(context, SchoolWidgetReceiver::class.java)
+                    val intent = Intent(context, SchoolWidgetProvider::class.java)
+                    intent.action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                    val ids = AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, SchoolWidgetProvider::class.java))
+                    intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
                     context.sendBroadcast(intent)
                     
                     showWidgetSettingsDialog = false 
