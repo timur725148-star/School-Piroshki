@@ -89,7 +89,6 @@ class MainActivity : ComponentActivity() {
             }
             val targetSurfaceColor = targetBaseSurface.copy(alpha = appOpacity)
 
-            // Плавная смена цветов (если включены анимации)
             val animDuration = if (animationsEnabled) 500 else 0
             val bgColor by animateColorAsState(targetValue = targetBgColor, animationSpec = tween(animDuration), label = "BgColor")
             val surfaceColor by animateColorAsState(targetValue = targetSurfaceColor, animationSpec = tween(animDuration), label = "SurfaceColor")
@@ -176,7 +175,6 @@ fun MainScreen(
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize().background(bgColor).padding(paddingValues)) {
             if (animationsEnabled) {
-                // Красивое переключение вкладок
                 Crossfade(targetState = selectedTab, animationSpec = tween(300), label = "TabTransition") { tab ->
                     when (tab) {
                         0 -> ScheduleScreen(primaryColor, surfaceColor, compactCards, cardRounding)
@@ -186,7 +184,6 @@ fun MainScreen(
                     }
                 }
             } else {
-                // Мгновенное переключение
                 when (selectedTab) {
                     0 -> ScheduleScreen(primaryColor, surfaceColor, compactCards, cardRounding)
                     1 -> OverviewScreen(primaryColor, surfaceColor, compactCards, cardRounding)
@@ -678,6 +675,9 @@ fun SettingsScreen(
         var textSize by remember { mutableStateOf(prefs.getString("widget_text_size", "Обычный") ?: "Обычный") }
         var isGlass by remember { mutableStateOf(prefs.getBoolean("widget_glass", true)) }
         var widgetType by remember { mutableStateOf(prefs.getString("widget_type", "Классический") ?: "Классический") }
+        
+        // ДОБАВЛЕНО: ползунок скругления углов виджета
+        var widgetRounding by remember { mutableStateOf(prefs.getInt("widget_rounding", 24).toFloat()) }
 
         AlertDialog(
             onDismissRequest = { showWidgetSettingsDialog = false }, shape = RoundedCornerShape(24.dp), containerColor = surfaceColor,
@@ -686,30 +686,32 @@ fun SettingsScreen(
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text("ПРЕДПРОСМОТР", color = SubTextColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
-                    Box(modifier = Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(16.dp)).background(if (isGlass) widgetColor.copy(alpha = 0.8f) else widgetColor)) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            if (showDate) Text("• SCHOOL WIDGET", color = Color.White.copy(alpha=0.8f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            Spacer(modifier = Modifier.height(6.dp))
-                            
-                            if (widgetType == "Следующий") {
-                                Text("СЛЕДУЮЩИЙ УРОК", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                Text("Математика", color = Color.White, fontSize = if(textSize == "Крупный") 18.sp else if(textSize == "Маленький") 14.sp else 16.sp, fontWeight = FontWeight.Bold)
-                                Text("08:30 — 09:15", color = Color.White, fontSize = if(textSize == "Крупный") 20.sp else if(textSize == "Маленький") 14.sp else 18.sp, fontWeight = FontWeight.Bold)
-                            } else {
-                                Row {
-                                    Column(modifier = Modifier.weight(1f)) {
+                    Box(modifier = Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(16.dp)).background(surfaceColor)) {
+                        Box(modifier = Modifier.fillMaxSize().padding(8.dp)) {
+                            // Отрисовка виджета с учетом скругления
+                            Box(modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(widgetRounding.dp)).background(if (isGlass) widgetColor.copy(alpha = 0.8f) else widgetColor)) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    if (showDate) Text("• SCHOOL WIDGET", color = Color.White.copy(alpha=0.8f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    
+                                    if (widgetType == "Следующий") {
                                         Text("СЛЕДУЮЩИЙ УРОК", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                        Text("Математика", color = Color.White, fontSize = if(textSize == "Крупный") 16.sp else if(textSize == "Маленький") 12.sp else 14.sp, fontWeight = FontWeight.Bold)
-                                        Text("08:30 — 09:15", color = Color.White, fontSize = if(textSize == "Крупный") 14.sp else if(textSize == "Маленький") 10.sp else 12.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                    if (showNowNext) {
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text("● СЕЙЧАС", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                            Text("Свободное время", color = Color.White, fontSize = if(textSize == "Крупный") 12.sp else if(textSize == "Маленький") 8.sp else 10.sp, fontWeight = FontWeight.Bold)
-                                            Spacer(modifier = Modifier.height(4.dp))
-                                            Text("ДАЛЬШЕ", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                            Text("Русский язык", color = Color.White, fontSize = if(textSize == "Крупный") 12.sp else if(textSize == "Маленький") 8.sp else 10.sp, fontWeight = FontWeight.Bold)
+                                        Text("Математика", color = Color.White, fontSize = if(textSize == "Крупный") 18.sp else if(textSize == "Маленький") 14.sp else 16.sp, fontWeight = FontWeight.Bold)
+                                        Text("08:30 — 09:15", color = Color.White, fontSize = if(textSize == "Крупный") 20.sp else if(textSize == "Маленький") 14.sp else 18.sp, fontWeight = FontWeight.Bold)
+                                    } else {
+                                        Row {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text("СЛЕДУЮЩИЙ УРОК", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                                Text("Математика", color = Color.White, fontSize = if(textSize == "Крупный") 16.sp else if(textSize == "Маленький") 12.sp else 14.sp, fontWeight = FontWeight.Bold)
+                                                Text("08:30 — 09:15", color = Color.White, fontSize = if(textSize == "Крупный") 14.sp else if(textSize == "Маленький") 10.sp else 12.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                            if (showNowNext) {
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text("● СЕЙЧАС", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                                    Text("Свободное время", color = Color.White, fontSize = if(textSize == "Крупный") 12.sp else if(textSize == "Маленький") 8.sp else 10.sp, fontWeight = FontWeight.Bold)
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -727,6 +729,11 @@ fun SettingsScreen(
                         RadioButton(selected = widgetType == "Следующий", onClick = { widgetType = "Следующий" }, colors = RadioButtonDefaults.colors(selectedColor = widgetColor, unselectedColor = SubTextColor))
                         Text("Следующий урок", color = TextColor)
                     }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text("СКРУГЛЕНИЕ УГЛОВ ВИДЖЕТА", color = SubTextColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("${widgetRounding.toInt()} dp", color = TextColor, fontWeight = FontWeight.Bold)
+                    Slider(value = widgetRounding, onValueChange = { widgetRounding = it }, valueRange = 0f..40f, colors = SliderDefaults.colors(thumbColor = widgetColor, activeTrackColor = widgetColor))
 
                     Spacer(modifier = Modifier.height(16.dp))
                     Text("АКЦЕНТНЫЙ ЦВЕТ", color = SubTextColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -813,6 +820,7 @@ fun SettingsScreen(
                         .putBoolean("widget_glass", isGlass)
                         .putString("widget_text_size", textSize)
                         .putString("widget_type", widgetType)
+                        .putInt("widget_rounding", widgetRounding.toInt()) // Сохраняем скругление
                         .apply()
                     
                     val scope = CoroutineScope(Dispatchers.Main)
