@@ -43,8 +43,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.glance.appwidget.updateAll
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -66,6 +67,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             val prefs = getSharedPreferences("piroshki_prefs", Context.MODE_PRIVATE)
             
+            LaunchedEffect(Unit) {
+                val scope = CoroutineScope(Dispatchers.Main)
+                scope.launch { SchoolWidget().updateAll(this@MainActivity) }
+            }
+
             var themeColor by remember { mutableStateOf(Color(prefs.getInt("theme_color", android.graphics.Color.parseColor("#8B78E6")))) }
             var appBgName by remember { mutableStateOf(prefs.getString("app_bg", "Ночной космос") ?: "Ночной космос") }
             var appTextSize by remember { mutableStateOf(prefs.getInt("app_text_size", 100) / 100f) }
@@ -202,35 +208,59 @@ fun ScheduleScreen(primaryColor: Color, surfaceColor: Color, compactCards: Boole
     val prefs = context.getSharedPreferences("piroshki_prefs", Context.MODE_PRIVATE)
     
     val days = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
-    val fullDays = mapOf("Пн" to "Понедельник", "Вт" to "Вторник", "Ср" to "Среда", "Чт" to "Четверг", "Пт" to "Пятница", "Сб" to "Суббота", "Вс" to "Воскресенье")
-    var selectedDay by remember { mutableStateOf("Ср") }
+    val dayNumbers = listOf("1", "2", "3", "4", "5", "6", "7")
+    val fullDays = mapOf("1" to "Понедельник", "2" to "Вторник", "3" to "Среда", "4" to "Четверг", "5" to "Пятница", "6" to "Суббота", "7" to "Воскресенье")
+    
+    var selectedDayIndex by remember { mutableStateOf(2) }
 
     val weekSchedule = remember {
         val map = mutableStateMapOf<String, SnapshotStateList<Pair<String, String>>>()
         val savedJson = prefs.getString("schedule_json", null)
         if (savedJson != null) {
-            val type = object : TypeToken<Map<String, List<List<String>>>>() {}.type
-            val loadedMap: Map<String, List<List<String>>> = Gson().fromJson(savedJson, type)
-            loadedMap.forEach { (day, lessons) ->
-                map[day] = mutableStateListOf<Pair<String, String>>().apply { lessons.forEach { add(it[0] to it[1]) } }
-            }
-        } else {
-            val initialSchedule = mapOf(
-                "Пн" to listOf("13:00–13:40" to "Биология", "13:45–14:25" to "Разговор о важном", "14:35–15:15" to "Русский язык", "15:30–16:10" to "Физическая культура", "16:25–17:05" to "История", "17:15–17:55" to "Алгебра", "18:00–18:40" to "Физика"),
-                "Вт" to listOf("13:00–13:40" to "Английский язык", "14:35–15:15" to "Русский язык", "15:30–16:10" to "Информатика", "16:25–17:05" to "География", "17:15–17:55" to "Алгебра", "18:00–18:40" to "ИЗО"),
-                "Ср" to listOf("13:00–13:40" to "Физическая культура", "13:45–14:25" to "Русский язык", "14:35–15:15" to "Английский язык", "15:30–16:10" to "Литература", "16:25–17:05" to "География", "17:15–17:55" to "Алгебра", "18:00–18:40" to "Геометрия"),
-                "Чт" to listOf("13:00–13:40" to "Физическая культура", "13:45–14:25" to "Горизонты", "14:35–15:15" to "Английский язык", "15:30–16:10" to "История", "16:25–17:05" to "Физика", "17:15–17:55" to "Геометрия"),
-                "Пт" to listOf("12:20–13:00" to "Музыка", "13:00–13:40" to "Труд", "13:45–14:25" to "Труд", "14:35–15:15" to "История", "15:30–16:10" to "Литература", "16:25–17:05" to "Русский язык", "17:15–17:55" to "Вероятность и статистика"),
-                "Сб" to emptyList(), "Вс" to emptyList()
-            )
-            initialSchedule.forEach { (day, lessons) -> map[day] = mutableStateListOf<Pair<String, String>>().apply { addAll(lessons) } }
+            try {
+                val root = JsonParser.parseString(savedJson).asJsonObject
+                if (root.has("lessons")) {
+                    val lessonsObj = root.getAsJsonObject("lessons")
+                    for (dayNum in dayNumbers) {
+                        if (lessonsObj.has(dayNum)) {
+                            val dayArray = lessonsObj.getAsJsonArray(dayNum)
+                            val list = mutableStateListOf<Pair<String, String>>()
+                            for (el in dayArray) {
+                                if (el.isJsonArray && el.asJsonArray.size() >= 2) {
+                                    list.add(el.asJsonArray[0].asString to el.asJsonArray[1].asString)
+                                }
+                            }
+                            map[dayNum] = list
+                        }
+                    }
+                }
+            } catch (e: Exception) {}
         }
         map
     }
 
     fun saveSchedule() {
-        val mapToSave = weekSchedule.mapValues { (_, lessons) -> lessons.map { listOf(it.first, it.second) } }
-        prefs.edit().putString("schedule_json", Gson().toJson(mapToSave)).apply()
+        val root = JsonObject()
+        root.addProperty("format", "school-widget-backup")
+        root.addProperty("version", 1)
+        root.addProperty("exportedAt", System.currentTimeMillis())
+        
+        val lessonsObj = JsonObject()
+        for (dayNum in dayNumbers) {
+            val arr = JsonArray()
+            weekSchedule[dayNum]?.forEach { lesson ->
+                val lessonArr = JsonArray()
+                lessonArr.add(lesson.first)
+                lessonArr.add(lesson.second)
+                arr.add(lessonArr)
+            }
+            lessonsObj.add(dayNum, arr)
+        }
+        root.add("lessons", lessonsObj)
+        root.add("appSettings", JsonObject())
+        root.add("widgetSettings", JsonObject())
+
+        prefs.edit().putString("schedule_json", root.toString()).apply()
         scope.launch { SchoolWidget().updateAll(context) }
     }
 
@@ -242,7 +272,9 @@ fun ScheduleScreen(primaryColor: Color, surfaceColor: Color, compactCards: Boole
     val cardPadding = if (compactCards) 8.dp else 16.dp
     val glassBorder = if (surfaceColor.alpha < 1f) BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)) else null
 
-    val currentLessons = weekSchedule[selectedDay] ?: emptyList<Pair<String, String>>()
+    val currentDayNum = dayNumbers[selectedDayIndex]
+    val currentLessons = weekSchedule[currentDayNum] ?: emptyList<Pair<String, String>>()
+    
     var showDialog by remember { mutableStateOf(false) }
     var newTime by remember { mutableStateOf("") }
     var newSubject by remember { mutableStateOf("") }
@@ -255,16 +287,16 @@ fun ScheduleScreen(primaryColor: Color, surfaceColor: Color, compactCards: Boole
         Card(colors = CardDefaults.cardColors(containerColor = surfaceColor), shape = shape, border = glassBorder) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("ТВОЙ ШКОЛЬНЫЙ ДЕНЬ", color = primaryColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text(fullDays[selectedDay] ?: selectedDay, color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(fullDays[currentDayNum] ?: "", color = TextColor, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Text("${currentLessons.size} занятий", color = SubTextColor, fontSize = 14.sp)
             }
         }
         
         Spacer(modifier = Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-            days.forEach { day ->
-                val isSelected = day == selectedDay
-                Box(modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(if (isSelected) primaryColor else surfaceColor).clickable { selectedDay = day }, contentAlignment = Alignment.Center) {
+            days.forEachIndexed { index, day ->
+                val isSelected = index == selectedDayIndex
+                Box(modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(if (isSelected) primaryColor else surfaceColor).clickable { selectedDayIndex = index }, contentAlignment = Alignment.Center) {
                     Text(day, color = if (isSelected) TextColor else SubTextColor, fontSize = 14.sp)
                 }
             }
@@ -302,7 +334,7 @@ fun ScheduleScreen(primaryColor: Color, surfaceColor: Color, compactCards: Boole
                                 Text(lesson.second, color = TextColor, fontSize = if(compactCards) 14.sp else 16.sp)
                             }
                         }
-                        IconButton(onClick = { weekSchedule[selectedDay]?.removeAt(index); saveSchedule() }) {
+                        IconButton(onClick = { weekSchedule[currentDayNum]?.removeAt(index); saveSchedule() }) {
                             Icon(Icons.Filled.Close, contentDescription = "Delete", tint = Color(0xFFFF6B6B))
                         }
                     }
@@ -315,10 +347,10 @@ fun ScheduleScreen(primaryColor: Color, surfaceColor: Color, compactCards: Boole
     if (showDialog) {
         AlertDialog(
             onDismissRequest = { showDialog = false }, shape = RoundedCornerShape(24.dp), containerColor = surfaceColor,
-            title = { Text("Новый урок на ${fullDays[selectedDay]}", color = TextColor, fontWeight = FontWeight.Bold) },
+            title = { Text("Новый урок на ${fullDays[currentDayNum]}", color = TextColor, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
-                    OutlinedTextField(value = newTime, onValueChange = { newTime = it }, label = { Text("Время", color = SubTextColor) }, shape = RoundedCornerShape(12.dp), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = TextColor, unfocusedTextColor = TextColor, focusedBorderColor = primaryColor, unfocusedBorderColor = SubTextColor), modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = newTime, onValueChange = { newTime = it }, label = { Text("Время (напр. 13:00-13:40)", color = SubTextColor) }, shape = RoundedCornerShape(12.dp), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = TextColor, unfocusedTextColor = TextColor, focusedBorderColor = primaryColor, unfocusedBorderColor = SubTextColor), modifier = Modifier.fillMaxWidth())
                     Spacer(modifier = Modifier.height(12.dp))
                     OutlinedTextField(value = newSubject, onValueChange = { newSubject = it }, label = { Text("Название урока", color = SubTextColor) }, shape = RoundedCornerShape(12.dp), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = TextColor, unfocusedTextColor = TextColor, focusedBorderColor = primaryColor, unfocusedBorderColor = SubTextColor), modifier = Modifier.fillMaxWidth())
                 }
@@ -326,7 +358,8 @@ fun ScheduleScreen(primaryColor: Color, surfaceColor: Color, compactCards: Boole
             confirmButton = {
                 TextButton(onClick = {
                     if (newTime.isNotBlank() && newSubject.isNotBlank()) {
-                        weekSchedule[selectedDay]?.add(newTime to newSubject)
+                        val list = weekSchedule.getOrPut(currentDayNum) { mutableStateListOf() }
+                        list.add(newTime to newSubject)
                         saveSchedule()
                         newTime = ""; newSubject = ""; showDialog = false
                     }
@@ -671,9 +704,7 @@ fun SettingsScreen(
         var textSize by remember { mutableStateOf(prefs.getString("widget_text_size", "Обычный") ?: "Обычный") }
         var widgetType by remember { mutableStateOf(prefs.getString("widget_type", "Классический") ?: "Классический") }
         
-        // НОВЫЙ ПАРАМЕТР ПРОЗРАЧНОСТИ ВИДЖЕТА
         var widgetOpacity by remember { mutableStateOf(prefs.getInt("widget_opacity", 80).toFloat()) }
-        
         var widgetRounding by remember { mutableStateOf(prefs.getInt("widget_rounding", 24).toFloat()) }
 
         AlertDialog(
@@ -685,7 +716,6 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     Box(modifier = Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(16.dp)).background(surfaceColor)) {
                         Box(modifier = Modifier.fillMaxSize().padding(8.dp)) {
-                            // Отрисовка виджета с учетом скругления и прозрачности
                             val previewColor = widgetColor.copy(alpha = widgetOpacity / 100f)
                             Box(modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(widgetRounding.dp)).background(previewColor)) {
                                 Column(modifier = Modifier.padding(12.dp)) {
@@ -734,7 +764,6 @@ fun SettingsScreen(
                     Slider(value = widgetRounding, onValueChange = { widgetRounding = it }, valueRange = 0f..40f, colors = SliderDefaults.colors(thumbColor = widgetColor, activeTrackColor = widgetColor))
 
                     Spacer(modifier = Modifier.height(16.dp))
-                    // НОВЫЙ ПОЛЗУНОК ПРОЗРАЧНОСТИ
                     Text("ПРОЗРАЧНОСТЬ ВИДЖЕТА", color = SubTextColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Text("${widgetOpacity.toInt()}%", color = TextColor, fontWeight = FontWeight.Bold)
                     Slider(value = widgetOpacity, onValueChange = { widgetOpacity = it }, valueRange = 20f..100f, colors = SliderDefaults.colors(thumbColor = widgetColor, activeTrackColor = widgetColor))
