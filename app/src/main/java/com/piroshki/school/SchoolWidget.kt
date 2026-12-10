@@ -10,6 +10,7 @@ import androidx.glance.GlanceModifier
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.cornerRadius // ВОТ ЭТОТ ИМПОРТ ДЛЯ УГЛОВ
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.*
@@ -108,9 +109,11 @@ class SchoolWidget : GlanceAppWidget() {
             Column(
                 modifier = GlanceModifier
                     .fillMaxSize()
-                    // ИСПРАВЛЕНО: Передаем скругление внутрь background
-                    .background(finalColor, cornerRadius = widgetRounding.dp)
-                    // ИСПРАВЛЕНО: Передаем Intent для клика
+                    // СНАЧАЛА ЦВЕТ ФОНА
+                    .background(finalColor)
+                    // ПОТОМ СКРУГЛЕНИЕ УГЛОВ
+                    .cornerRadius(widgetRounding.dp)
+                    // И КЛИК
                     .clickable(actionStartActivity(Intent(context, MainActivity::class.java)))
                     .padding(16.dp)
             ) {
