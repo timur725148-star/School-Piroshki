@@ -67,7 +67,6 @@ class MainActivity : ComponentActivity() {
         insetsController.isAppearanceLightNavigationBars = false
         insetsController.isAppearanceLightStatusBars = false
 
-        // Запрашиваем разрешение на будильники для точного времени
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
             if (!alarmManager.canScheduleExactAlarms()) {
@@ -81,7 +80,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             val prefs = getSharedPreferences("piroshki_prefs", Context.MODE_PRIVATE)
             
-            // Принудительно запускаем обновление виджета и ставим будильник при входе
             LaunchedEffect(Unit) {
                 val intent = Intent(this@MainActivity, SchoolWidgetReceiver::class.java)
                 sendBroadcast(intent)
@@ -226,8 +224,7 @@ fun ScheduleScreen(primaryColor: Color, surfaceColor: Color, compactCards: Boole
     val dayNumbers = listOf("1", "2", "3", "4", "5", "6", "7")
     val fullDays = mapOf("1" to "Понедельник", "2" to "Вторник", "3" to "Среда", "4" to "Четверг", "5" to "Пятница", "6" to "Суббота", "7" to "Воскресенье")
     
-    // ИСПРАВЛЕНИЕ: Теперь по умолчанию всегда открывается Понедельник (индекс 0)
-    var selectedDayIndex by remember { mutableStateOf(0) }
+    var selectedDayIndex by remember { mutableStateOf(0) } // Понедельник по умолчанию
 
     val weekSchedule = remember {
         val map = mutableStateMapOf<String, SnapshotStateList<Pair<String, String>>>()
@@ -487,6 +484,7 @@ fun SettingsScreen(
     primaryColor: Color, bgColor: Color, surfaceColor: Color, winterMode: Boolean, animationsEnabled: Boolean,
     onSettingsChanged: (Color, String, Int, Boolean, Int, Boolean, Boolean, String, Boolean) -> Unit
 ) {
+    val context = LocalContext.current
     var showModeDialog by remember { mutableStateOf(false) }
     var showThemeDialog by remember { mutableStateOf(false) }
     var showWidgetSettingsDialog by remember { mutableStateOf(false) }
@@ -515,19 +513,24 @@ fun SettingsScreen(
         SettingItem("Экспорт уроков и настроек", "Сохранить расписание и оформление в JSON-файл", primaryColor, surfaceColor) { showInfoDialog = true }
         Spacer(modifier = Modifier.height(8.dp))
         SettingItem("Импорт уроков и настроек", "Загрузить резервную копию из JSON-файла", primaryColor, surfaceColor) { showInfoDialog = true }
+        Spacer(modifier = Modifier.height(8.dp))
+        
+        // НОВАЯ КНОПКА ТЕЛЕГРАМ
+        SettingItem("Мой Telegram-канал", "Новости и обновления School Piroshki · @piroshkiwidget", primaryColor, surfaceColor) { 
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/piroshkiwidget"))
+            context.startActivity(intent)
+        }
 
         Spacer(modifier = Modifier.height(32.dp))
         
+        // ТУТ ТЕПЕРЬ ВЕРСИЯ ВМЕСТО СОЗДАТЕЛЯ И СПОНСОРА
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Создатель: Левин Тимур", color = SubTextColor, fontSize = 14.sp)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text("Спонсор: Владимир Горелов", color = SubTextColor, fontSize = 14.sp)
-            }
+            Text("Версия 1.0.1", color = SubTextColor, fontSize = 14.sp)
         }
         Spacer(modifier = Modifier.height(80.dp))
     }
 
+    // ... (тут дальше идут диалоги настроек, они не меняются)
     if (showModeDialog) {
         AlertDialog(
             onDismissRequest = { showModeDialog = false }, shape = RoundedCornerShape(24.dp), containerColor = surfaceColor,
@@ -712,7 +715,6 @@ fun SettingsScreen(
     }
 
     if (showWidgetSettingsDialog) {
-        val context = LocalContext.current
         val prefs = context.getSharedPreferences("piroshki_prefs", Context.MODE_PRIVATE)
         
         var knobPos by remember { mutableStateOf(Offset.Zero) }
