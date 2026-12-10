@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:allowBackup="true"
@@ -21,13 +23,17 @@
             </intent-filter>
         </activity>
 
+        <!-- ДОБАВЛЯЕМ СЕРВИС СЮДА -->
+        <service
+            android:name=".WidgetUpdateService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <receiver
             android:name=".SchoolWidgetReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                
-                <!-- ЭТИ СТРОКИ ЗАСТАВЛЯЮТ ВИДЖЕТ ОБНОВЛЯТЬСЯ ПРИ ВКЛЮЧЕНИИ ЭКРАНА И КАЖДУЮ МИНУТУ -->
                 <action android:name="android.intent.action.TIME_TICK" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
