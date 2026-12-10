@@ -25,16 +25,25 @@ import java.util.*
 
 class SchoolWidget : GlanceAppWidget() {
 
+    // УМНАЯ ФУНКЦИЯ: превращает "13:45" в минуты, игнорируя пробелы
+    private fun parseTimeToMinutes(timeStr: String): Int {
+        val cleaned = timeStr.replace(" ", "").replace("—", "-").replace("–", "-")
+        val parts = cleaned.split(":")
+        return if (parts.size == 2) {
+            val h = parts[0].toIntOrNull() ?: 0
+            val m = parts[1].toIntOrNull() ?: 0
+            h * 60 + m
+        } else 0
+    }
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val prefs = context.getSharedPreferences("piroshki_prefs", Context.MODE_PRIVATE)
         
         val widgetColorInt = prefs.getInt("widget_color", android.graphics.Color.parseColor("#2CF287"))
-        // Читаем прозрачность (по умолчанию 80%)
         val widgetOpacity = prefs.getInt("widget_opacity", 80) / 100f
         val widgetRounding = prefs.getInt("widget_rounding", 24)
         
         val baseColor = Color(widgetColorInt)
-        // Применяем прозрачность
         val finalColor = baseColor.copy(alpha = widgetOpacity)
         
         val showDate = prefs.getBoolean("widget_show_date", true)
@@ -71,40 +80,39 @@ class SchoolWidget : GlanceAppWidget() {
         var nextLessonName = ""
         var nextLessonTime = ""
         var statusText = "ОТДЫХ"
+        var maxEndMin = 0 // Запоминаем конец самого последнего урока
 
         val currentMinutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
 
         // Умный поиск текущего и следующего урока
         for (lesson in todayLessons) {
-            try {
-                val timeParts = lesson[0].split("–", "-")
-                if (timeParts.size == 2) {
-                    val startMin = timeParts[0].trim().split(":")[0].toInt() * 60 + timeParts[0].trim().split(":")[1].toInt()
-                    val endMin = timeParts[1].trim().split(":")[0].toInt() * 60 + timeParts[1].trim().split(":")[1].toInt()
+            val timeRange = lesson[0].replace(" ", "").replace("—", "-").replace("–", "-")
+            val parts = timeRange.split("-")
+            
+            if (parts.size == 2) {
+                val startMin = parseTimeToMinutes(parts[0])
+                val endMin = parseTimeToMinutes(parts[1])
 
-                    if (currentMinutes >= startMin && currentMinutes <= endMin) {
-                        currentLessonName = lesson[1]
-                        currentLessonTime = lesson[0]
-                        statusText = "ИДЕТ УРОК"
-                    } else if (currentMinutes < startMin && nextLessonName.isEmpty()) {
-                        nextLessonName = lesson[1]
-                        nextLessonTime = lesson[0]
-                        val diff = startMin - currentMinutes
-                        statusText = "ЧЕРЕЗ $diff МИН"
-                    }
+                // Находим самый поздний конец урока
+                if (endMin > maxEndMin) {
+                    maxEndMin = endMin
                 }
-            } catch (e: Exception) {}
+
+                if (currentMinutes >= startMin && currentMinutes <= endMin) {
+                    currentLessonName = lesson[1]
+                    currentLessonTime = lesson[0]
+                    statusText = "ИДЕТ УРОК"
+                } else if (currentMinutes < startMin && nextLessonName.isEmpty()) {
+                    nextLessonName = lesson[1]
+                    nextLessonTime = lesson[0]
+                    val diff = startMin - currentMinutes
+                    statusText = "ЧЕРЕЗ $diff МИН"
+                }
+            }
         }
 
-        // Проверяем, закончились ли все уроки
-        val lastLessonEndMin = if (todayLessons.isNotEmpty()) {
-            try {
-                val lastParts = todayLessons.last()[0].split("–", "-")[1].trim().split(":")
-                lastParts[0].toInt() * 60 + lastParts[1].toInt()
-            } catch(e: Exception) { 0 }
-        } else 0
-
-        val isFinished = if (todayLessons.isEmpty()) true else currentMinutes > lastLessonEndMin
+        // Если уроков нет вообще, или время сейчас больше, чем конец последнего урока
+        val isFinished = todayLessons.isEmpty() || (currentMinutes > maxEndMin)
 
         provideContent {
             Column(
@@ -123,7 +131,6 @@ class SchoolWidget : GlanceAppWidget() {
                     Spacer(modifier = GlanceModifier.height(12.dp))
                 }
                 
-                // Если уроков нет или они все прошли
                 if (isFinished) {
                     Column(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                         Text("🎉", style = TextStyle(color = ColorProvider(Color.White), fontSize = 32.sp))
