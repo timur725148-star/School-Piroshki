@@ -42,7 +42,6 @@ class SchoolWidget : GlanceAppWidget() {
         val widgetRounding = prefs.getInt("widget_rounding", 24)
         
         val finalColor = Color(widgetColorInt).copy(alpha = widgetOpacity)
-        val glassBorder = androidx.glance.unit.ColorProvider(Color.White.copy(alpha = 0.3f))
 
         val widgetTextSize = prefs.getString("widget_text_size", "Обычный") ?: "Обычный"
         
@@ -101,14 +100,12 @@ class SchoolWidget : GlanceAppWidget() {
                                     val startMin = parseTimeToMinutes(parts[0])
                                     val endMin = parseTimeToMinutes(parts[1])
 
-                                    // Ищем текущий урок
                                     if (currentMinutes >= startMin && currentMinutes <= endMin) {
                                         currentLessonName = subjectName
                                         currentLessonTime = timeRange
                                         currentLessonEndMin = endMin
                                         currentLessonIndex = i
                                     }
-                                    // Ищем следующий урок
                                     if (currentMinutes < startMin && nextLessonName.isEmpty()) {
                                         nextLessonName = subjectName
                                         nextLessonTime = timeRange
@@ -131,7 +128,6 @@ class SchoolWidget : GlanceAppWidget() {
                     .fillMaxSize()
                     .background(finalColor)
                     .cornerRadius(widgetRounding.dp)
-                    .border(1.dp, glassBorder, cornerRadius = widgetRounding.dp)
                     .clickable(actionStartActivity(Intent(context, MainActivity::class.java)))
                     .padding(16.dp)
             ) {
@@ -194,7 +190,7 @@ class SchoolWidget : GlanceAppWidget() {
                         // ПРАВАЯ КОЛОНКА (Сейчас / Дальше)
                         Column(modifier = GlanceModifier.defaultWeight()) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(modifier = GlanceModifier.size(8.dp).cornerRadius(4.dp).background(Color(0xFFFDE047)))
+                                Box(modifier = GlanceModifier.size(8.dp).cornerRadius(4.dp).background(Color(0xFFFDE047))) {}
                                 Spacer(modifier = GlanceModifier.width(6.dp))
                                 Text("СЕЙЧАС", style = TextStyle(color = ColorProvider(Color(0xFFFDE047)), fontSize = subSize, fontWeight = FontWeight.Bold))
                             }
@@ -228,9 +224,12 @@ class SchoolWidget : GlanceAppWidget() {
                     ) {
                         for (i in 0 until totalLessonsToday) {
                             val dotColor = if (i == currentLessonIndex) Color.White else Color.White.copy(alpha = 0.3f)
+                            
+                            // Исправлено: добавил пустые скобки в конце, чтобы сборка не падала
                             Box(
                                 modifier = GlanceModifier.size(6.dp).cornerRadius(3.dp).background(dotColor).padding(horizontal = 2.dp)
-                            )
+                            ) {}
+                            
                             Spacer(modifier = GlanceModifier.width(4.dp))
                         }
                     }
