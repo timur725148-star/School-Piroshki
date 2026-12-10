@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
         insetsController.isAppearanceLightNavigationBars = false
         insetsController.isAppearanceLightStatusBars = false
 
+        // ЗАПРАШИВАЕМ РАЗРЕШЕНИЕ НА БУДИЛЬНИКИ
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
             if (!alarmManager.canScheduleExactAlarms()) {
@@ -80,6 +81,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val prefs = getSharedPreferences("piroshki_prefs", Context.MODE_PRIVATE)
             
+            // ПРИНУДИТЕЛЬНЫЙ ЗАПУСК ОБНОВЛЕНИЯ ПРИ ВХОДЕ
             LaunchedEffect(Unit) {
                 val intent = Intent(this@MainActivity, SchoolWidgetReceiver::class.java)
                 sendBroadcast(intent)
@@ -224,7 +226,7 @@ fun ScheduleScreen(primaryColor: Color, surfaceColor: Color, compactCards: Boole
     val dayNumbers = listOf("1", "2", "3", "4", "5", "6", "7")
     val fullDays = mapOf("1" to "Понедельник", "2" to "Вторник", "3" to "Среда", "4" to "Четверг", "5" to "Пятница", "6" to "Суббота", "7" to "Воскресенье")
     
-    var selectedDayIndex by remember { mutableStateOf(0) } // Понедельник по умолчанию
+    var selectedDayIndex by remember { mutableStateOf(0) }
 
     val weekSchedule = remember {
         val map = mutableStateMapOf<String, SnapshotStateList<Pair<String, String>>>()
@@ -523,14 +525,13 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(32.dp))
         
-        // ТУТ ТЕПЕРЬ ВЕРСИЯ ВМЕСТО СОЗДАТЕЛЯ И СПОНСОРА
+        // ВЕРСИЯ
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Text("Версия 1.0.1", color = SubTextColor, fontSize = 14.sp)
         }
         Spacer(modifier = Modifier.height(80.dp))
     }
 
-    // ... (тут дальше идут диалоги настроек, они не меняются)
     if (showModeDialog) {
         AlertDialog(
             onDismissRequest = { showModeDialog = false }, shape = RoundedCornerShape(24.dp), containerColor = surfaceColor,
