@@ -4,7 +4,6 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.updateAll
@@ -19,22 +18,14 @@ class SchoolWidgetReceiver : GlanceAppWidgetReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         
-        // Если экран включился или прошла минута — мгновенно обновляем виджет
-        if (intent.action == Intent.ACTION_SCREEN_ON ||
-            intent.action == Intent.ACTION_USER_PRESENT ||
-            intent.action == Intent.ACTION_TIME_TICK ||
-            intent.action == Intent.ACTION_TIME_CHANGED ||
-            intent.action == Intent.ACTION_TIMEZONE_CHANGED ||
-            intent.action == Intent.ACTION_BOOT_COMPLETED) {
-            
-            val scope = CoroutineScope(Dispatchers.Default)
-            scope.launch {
-                glanceAppWidget.updateAll(context)
-            }
-            
-            // Заново ставим будильник, чтобы он не сбился
-            scheduleNextUpdate(context)
+        // Принудительно перерисовываем при каждом сигнале
+        val scope = CoroutineScope(Dispatchers.Default)
+        scope.launch {
+            glanceAppWidget.updateAll(context)
         }
+
+        // И всегда ставим будильник на следующую минуту
+        scheduleNextUpdate(context)
     }
 
     private fun scheduleNextUpdate(context: Context) {
@@ -45,7 +36,6 @@ class SchoolWidgetReceiver : GlanceAppWidgetReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        // Вычисляем время ровно на начало следующей минуты
         val calendar = Calendar.getInstance()
         calendar.add(Calendar.MINUTE, 1)
         calendar.set(Calendar.SECOND, 0)
