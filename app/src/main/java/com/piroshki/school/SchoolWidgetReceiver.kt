@@ -19,13 +19,13 @@ class SchoolWidgetReceiver : GlanceAppWidgetReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         
-        // Обновляем виджет
+        // 1. Обновляем виджет
         val scope = CoroutineScope(Dispatchers.Default)
         scope.launch {
             glanceAppWidget.updateAll(context)
         }
 
-        // Ставим следующий будильник на начало следующей минуты
+        // 2. Ставим следующий будильник ровно на начало следующей минуты
         scheduleNextUpdate(context)
     }
 
@@ -44,16 +44,11 @@ class SchoolWidgetReceiver : GlanceAppWidgetReceiver() {
         calendar.set(Calendar.MILLISECOND, 0)
 
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
-                // Если нет разрешения на точные будильники, ставим неточный (сработает в течение 15 мин)
-                alarmManager.set(AlarmManager.RTC_WAKEUP, calendar.timeInMillis, pendingIntent)
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, calendar.timeInMillis, pendingIntent)
-            } else {
-                alarmManager.setExact(AlarmManager.RTC_WAKEUP, calendar.timeInMillis, pendingIntent)
-            }
+            // Используем setAlarmClock (самый надежный способ, работает как будильник)
+            val alarmInfo = AlarmManager.AlarmClockInfo(calendar.timeInMillis, pendingIntent)
+            alarmManager.setAlarmClock(alarmInfo, pendingIntent)
         } catch (e: SecurityException) {
-            // Если система заблокировала, ставим обычный
+            // Если нет прав, ставим обычный
             alarmManager.set(AlarmManager.RTC_WAKEUP, calendar.timeInMillis, pendingIntent)
         }
     }
