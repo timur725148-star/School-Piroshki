@@ -19,13 +19,13 @@ class SchoolWidgetReceiver : GlanceAppWidgetReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         
-        // 1. Обновляем виджет
+        // 1. Обновляем виджет при любом сигнале (минута, экран, загрузка)
         val scope = CoroutineScope(Dispatchers.Default)
         scope.launch {
             glanceAppWidget.updateAll(context)
         }
 
-        // 2. Ставим следующий будильник ровно на начало следующей минуты
+        // 2. Всегда ставим следующий будильник ровно на начало минуты
         scheduleNextUpdate(context)
     }
 
@@ -37,14 +37,14 @@ class SchoolWidgetReceiver : GlanceAppWidgetReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        // Вычисляем время ровно на начало следующей минуты
+        // Вычисляем время ровно на начало следующей минуты (в 00 секунд)
         val calendar = Calendar.getInstance()
         calendar.add(Calendar.MINUTE, 1)
         calendar.set(Calendar.SECOND, 0)
         calendar.set(Calendar.MILLISECOND, 0)
 
         try {
-            // Используем setAlarmClock (самый надежный способ, работает как будильник)
+            // Самый мощный будильник, работает даже в спящем режиме
             val alarmInfo = AlarmManager.AlarmClockInfo(calendar.timeInMillis, pendingIntent)
             alarmManager.setAlarmClock(alarmInfo, pendingIntent)
         } catch (e: SecurityException) {
