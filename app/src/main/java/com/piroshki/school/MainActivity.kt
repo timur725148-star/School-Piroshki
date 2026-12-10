@@ -1,11 +1,14 @@
 package com.piroshki.school
 
+import android.app.AlarmManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.Crossfade
@@ -64,12 +67,24 @@ class MainActivity : ComponentActivity() {
         insetsController.isAppearanceLightNavigationBars = false
         insetsController.isAppearanceLightStatusBars = false
 
+        // ЗАПРАШИВАЕМ РАЗРЕШЕНИЕ НА ТОЧНЫЕ БУДИЛЬНИКИ (ДЛЯ АВТО-ОБНОВЛЕНИЯ ВИДЖЕТА)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            if (!alarmManager.canScheduleExactAlarms()) {
+                val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                    data = Uri.parse("package:$packageName")
+                }
+                startActivity(intent)
+            }
+        }
+
         setContent {
             val prefs = getSharedPreferences("piroshki_prefs", Context.MODE_PRIVATE)
             
+            // Обновляем виджет и ставим будильник при запуске
             LaunchedEffect(Unit) {
-                val scope = CoroutineScope(Dispatchers.Main)
-                scope.launch { SchoolWidget().updateAll(this@MainActivity) }
+                val intent = Intent(this@MainActivity, SchoolWidgetReceiver::class.java)
+                sendBroadcast(intent)
             }
 
             var themeColor by remember { mutableStateOf(Color(prefs.getInt("theme_color", android.graphics.Color.parseColor("#8B78E6")))) }
@@ -261,7 +276,9 @@ fun ScheduleScreen(primaryColor: Color, surfaceColor: Color, compactCards: Boole
         root.add("widgetSettings", JsonObject())
 
         prefs.edit().putString("schedule_json", root.toString()).apply()
-        scope.launch { SchoolWidget().updateAll(context) }
+        // Обновляем виджет через ресивер (чтобы он поставил будильник и обновился)
+        val intent = Intent(context, SchoolWidgetReceiver::class.java)
+        context.sendBroadcast(intent)
     }
 
     val shape = when(cardRounding) {
@@ -562,7 +579,9 @@ fun SettingsScreen(
                         else -> RoundedCornerShape(16.dp)
                     }
                     val previewPadding = if (localCompactCards) 8.dp else 16.dp
-                    val previewSurface = surfaceColor.copy(alpha = if (localGlass) opacity / 100f else 1f)
+                    
+                    // ИСПРАВЛЕНИЕ: Используем pickedColor для превью
+                    val previewSurface = pickedColor.copy(alpha = if (localGlass) opacity / 100f else 1f)
 
                     Box(modifier = Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(16.dp)).background(bgColor).padding(8.dp)) {
                         Card(
@@ -572,9 +591,9 @@ fun SettingsScreen(
                             modifier = Modifier.fillMaxSize()
                         ) {
                             Column(modifier = Modifier.padding(previewPadding)) {
-                                Text("SCHOOL WIDGET", color = primaryColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                Text("Предпросмотр", color = TextColor, fontSize = if(localCompactCards) 14.sp else 16.sp, fontWeight = FontWeight.Bold)
-                                Text("Полупрозрачные карточки", color = SubTextColor, fontSize = if(localCompactCards) 10.sp else 12.sp)
+                                Text("SCHOOL WIDGET", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("Предпросмотр", color = Color.White, fontSize = if(localCompactCards) 14.sp else 16.sp, fontWeight = FontWeight.Bold)
+                                Text("Полупрозрачные карточки", color = Color.White.copy(alpha = 0.8f), fontSize = if(localCompactCards) 10.sp else 12.sp)
                             }
                         }
                     }
@@ -849,8 +868,10 @@ fun SettingsScreen(
                         .putInt("widget_opacity", widgetOpacity.toInt())
                         .apply()
                     
-                    val scope = CoroutineScope(Dispatchers.Main)
-                    scope.launch { SchoolWidget().updateAll(context) }
+                    // Обновляем виджет через ресивер
+                    val intent = Intent(context, SchoolWidgetReceiver::class.java)
+                    context.sendBroadcast(intent)
+                    
                     showWidgetSettingsDialog = false 
                 }) { Text("СОХРАНИТЬ", color = widgetColor, fontWeight = FontWeight.Bold) }
             },
