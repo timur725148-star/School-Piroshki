@@ -15,8 +15,10 @@ class SchoolWidgetReceiver : GlanceAppWidgetReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         
-        // Если пришла минута (TIME_TICK) - обновляем виджет
-        if (intent.action == Intent.ACTION_TIME_TICK) {
+        // Ловим каждую минуту системного времени
+        if (intent.action == Intent.ACTION_TIME_TICK ||
+            intent.action == Intent.ACTION_TIME_CHANGED ||
+            intent.action == Intent.ACTION_TIMEZONE_CHANGED) {
             val scope = CoroutineScope(Dispatchers.Default)
             scope.launch {
                 glanceAppWidget.updateAll(context)
