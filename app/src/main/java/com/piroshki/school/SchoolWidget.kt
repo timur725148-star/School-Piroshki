@@ -34,6 +34,27 @@ class SchoolWidget : GlanceAppWidget() {
         } else 0
     }
 
+    // Эмодзи для предметов (в оригинале стоят иконки, эмодзи - самый близкий аналог в виджетах)
+    private fun getEmojiForSubject(subject: String): String {
+        val s = subject.lowercase()
+        return when {
+            s.contains("матем") || s.contains("алгеб") -> "📐"
+            s.contains("геомет") -> "📏"
+            s.contains("вероят") || s.contains("статист") -> "🎲"
+            s.contains("русск") || s.contains("литер") -> "📚"
+            s.contains("англ") || s.contains("иностр") -> "🇬🇧"
+            s.contains("физик") -> "⚛️"
+            s.contains("хими") -> "🧪"
+            s.contains("биолог") -> "🌿"
+            s.contains("истор") -> "🏛️"
+            s.contains("геогр") -> "🌍"
+            s.contains("физкультур") || s.contains("физра") -> "🏃"
+            s.contains("информ") -> "💻"
+            s.contains("музык") -> "🎵"
+            else -> "📖"
+        }
+    }
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val prefs = context.getSharedPreferences("piroshki_prefs", Context.MODE_PRIVATE)
         
@@ -42,12 +63,14 @@ class SchoolWidget : GlanceAppWidget() {
         val widgetRounding = prefs.getInt("widget_rounding", 24)
         
         val finalColor = Color(widgetColorInt).copy(alpha = widgetOpacity)
+        val innerPanelColor = Color.Black.copy(alpha = 0.15f) // Панелька справа (чуть темнее)
 
         val widgetTextSize = prefs.getString("widget_text_size", "Обычный") ?: "Обычный"
         
         val titleSize = if (widgetTextSize == "Крупный") 20.sp else if (widgetTextSize == "Маленький") 14.sp else 18.sp
         val timeSize = if (widgetTextSize == "Крупный") 32.sp else if (widgetTextSize == "Маленький") 24.sp else 28.sp
         val subSize = if (widgetTextSize == "Крупный") 14.sp else if (widgetTextSize == "Маленький") 10.sp else 12.sp
+        val pillSize = if (widgetTextSize == "Крупный") 16.sp else if (widgetTextSize == "Маленький") 12.sp else 14.sp
 
         val now = Calendar.getInstance()
         val dayOfWeek = now.get(Calendar.DAY_OF_WEEK)
@@ -76,6 +99,7 @@ class SchoolWidget : GlanceAppWidget() {
         
         var nextLessonName = ""
         var nextLessonTime = ""
+        var nextLessonStartMin = 0
         
         var totalLessonsToday = 0
         val currentMinutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
@@ -109,6 +133,7 @@ class SchoolWidget : GlanceAppWidget() {
                                     if (currentMinutes < startMin && nextLessonName.isEmpty()) {
                                         nextLessonName = subjectName
                                         nextLessonTime = timeRange
+                                        nextLessonStartMin = startMin
                                     }
                                 }
                             }
@@ -147,25 +172,36 @@ class SchoolWidget : GlanceAppWidget() {
                 Spacer(modifier = GlanceModifier.height(12.dp))
 
                 if (isFinished) {
-                    // --- ЕСЛИ УРОКОВ НЕТ ИЛИ ВСЁ ЗАКОНЧИЛОСЬ ---
                     Column(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                         Text("🎉", style = TextStyle(color = ColorProvider(Color.White), fontSize = 32.sp))
                         Spacer(modifier = GlanceModifier.height(8.dp))
                         Text("На сегодня всё!", style = TextStyle(color = ColorProvider(Color.White), fontSize = titleSize, fontWeight = FontWeight.Bold))
-                        Text("Можно отдыхать", style = TextStyle(color = ColorProvider(Color.White.copy(alpha = 0.8f)), fontSize = subSize))
                     }
                 } else {
-                    // --- ОСНОВНОЙ БЛОК ---
                     Row(modifier = GlanceModifier.fillMaxSize()) {
-                        // ЛЕВАЯ КОЛОНКА (Текущий / Следующий)
-                        Column(modifier = GlanceModifier.defaultWeight()) {
-                            Text(
-                                text = if (isLessonNow) currentLessonName else nextLessonName,
-                                style = TextStyle(color = ColorProvider(Color.White), fontSize = titleSize, fontWeight = FontWeight.Bold),
-                                maxLines = 2
-                            )
+                        
+                        // --- ЛЕВАЯ КОЛОНКА ---
+                        Column(modifier = GlanceModifier.defaultWeight().padding(end = 8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                // Иконка предмета в квадратике
+                                Box(
+                                    modifier = GlanceModifier.size(36.dp).cornerRadius(10.dp).background(Color.White.copy(alpha = 0.2f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(getEmojiForSubject(if(isLessonNow) currentLessonName else nextLessonName), style = TextStyle(fontSize = 20.sp))
+                                }
+                                Spacer(modifier = GlanceModifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        text = if (isLessonNow) currentLessonName else nextLessonName,
+                                        style = TextStyle(color = ColorProvider(Color.White), fontSize = titleSize, fontWeight = FontWeight.Bold),
+                                        maxLines = 1
+                                    )
+                                    Text("Школьные занятия", style = TextStyle(color = ColorProvider(Color.White.copy(alpha = 0.8f)), fontSize = subSize))
+                                }
+                            }
                             
-                            Spacer(modifier = GlanceModifier.height(4.dp))
+                            Spacer(modifier = GlanceModifier.height(12.dp))
                             
                             Text(
                                 text = if (isLessonNow) currentLessonTime else nextLessonTime,
@@ -174,21 +210,29 @@ class SchoolWidget : GlanceAppWidget() {
                             
                             Spacer(modifier = GlanceModifier.height(8.dp))
                             
-                            if (isLessonNow) {
+                            // Пилюля с таймером
+                            val pillText = if (isLessonNow) {
                                 val remaining = currentLessonEndMin - currentMinutes
-                                Box(modifier = GlanceModifier.background(Color.Black.copy(alpha = 0.2f)).cornerRadius(12.dp).padding(horizontal = 8.dp, vertical = 4.dp)) {
+                                "ОСТАЛОСЬ $remaining МИН"
+                            } else if (hasNext) {
+                                val diff = nextLessonStartMin - currentMinutes
+                                "ЧЕРЕЗ $diff МИН"
+                            } else ""
+                            
+                            if (pillText.isNotEmpty()) {
+                                Box(modifier = GlanceModifier.background(Color.Black.copy(alpha = 0.15f)).cornerRadius(12.dp).padding(horizontal = 10.dp, vertical = 4.dp)) {
                                     Text(
-                                        text = "ОСТАЛОСЬ $remaining МИН",
-                                        style = TextStyle(color = ColorProvider(Color(0xFFFDE047)), fontSize = subSize, fontWeight = FontWeight.Bold)
+                                        text = pillText,
+                                        style = TextStyle(color = ColorProvider(Color(0xFFFDE047)), fontSize = pillSize, fontWeight = FontWeight.Bold)
                                     )
                                 }
                             }
                         }
 
-                        Spacer(modifier = GlanceModifier.width(16.dp))
-
-                        // ПРАВАЯ КОЛОНКА (Сейчас / Дальше)
-                        Column(modifier = GlanceModifier.defaultWeight()) {
+                        // --- ПРАВАЯ КОЛОНКА (ВНУТРЕННЯЯ ПАНЕЛЬ) ---
+                        Column(
+                            modifier = GlanceModifier.defaultWeight().fillMaxHeight().background(innerPanelColor).cornerRadius(16.dp).padding(12.dp)
+                        ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(modifier = GlanceModifier.size(8.dp).cornerRadius(4.dp).background(Color(0xFFFDE047))) {}
                                 Spacer(modifier = GlanceModifier.width(6.dp))
@@ -200,13 +244,18 @@ class SchoolWidget : GlanceAppWidget() {
                                 style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold),
                                 maxLines = 1
                             )
+                            
                             if (isLessonNow) {
                                 val endTimeStr = timeFormat.format(Date(currentLessonEndMin.toLong() * 60 * 1000))
                                 Text("до $endTimeStr", style = TextStyle(color = ColorProvider(Color.White.copy(alpha = 0.8f)), fontSize = subSize))
+                            } else {
+                                Text("Занятий сейчас нет", style = TextStyle(color = ColorProvider(Color.White.copy(alpha = 0.8f)), fontSize = subSize))
                             }
                             
+                            // Разделительная линия
+                            Box(modifier = GlanceModifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.2f)).padding(vertical = 8.dp)) {}
+                            
                             if (hasNext) {
-                                Spacer(modifier = GlanceModifier.height(12.dp))
                                 Text("ДАЛЬШЕ", style = TextStyle(color = ColorProvider(Color(0xFFFDE047)), fontSize = subSize, fontWeight = FontWeight.Bold))
                                 Text(nextLessonName, style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold), maxLines = 1)
                                 Text(nextLessonTime, style = TextStyle(color = ColorProvider(Color.White.copy(alpha = 0.8f)), fontSize = subSize))
@@ -223,9 +272,13 @@ class SchoolWidget : GlanceAppWidget() {
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         for (i in 0 until totalLessonsToday) {
-                            val dotColor = if (i == currentLessonIndex) Color.White else Color.White.copy(alpha = 0.3f)
+                            // Желтая точка для текущего, белая для прошедших, полупрозрачная для будущих
+                            val dotColor = when {
+                                i == currentLessonIndex -> Color(0xFFFDE047)
+                                i < currentLessonIndex -> Color.White
+                                else -> Color.White.copy(alpha = 0.3f)
+                            }
                             
-                            // Исправлено: добавил пустые скобки в конце, чтобы сборка не падала
                             Box(
                                 modifier = GlanceModifier.size(6.dp).cornerRadius(3.dp).background(dotColor).padding(horizontal = 2.dp)
                             ) {}
