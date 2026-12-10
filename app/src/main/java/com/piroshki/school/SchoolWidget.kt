@@ -10,7 +10,7 @@ import androidx.glance.GlanceModifier
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.appwidget.cornerRadius // ВОТ ЭТОТ ИМПОРТ ДЛЯ УГЛОВ
+import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.*
@@ -29,11 +29,13 @@ class SchoolWidget : GlanceAppWidget() {
         val prefs = context.getSharedPreferences("piroshki_prefs", Context.MODE_PRIVATE)
         
         val widgetColorInt = prefs.getInt("widget_color", android.graphics.Color.parseColor("#2CF287"))
-        val isGlass = prefs.getBoolean("widget_glass", true)
+        // Читаем прозрачность (по умолчанию 80%)
+        val widgetOpacity = prefs.getInt("widget_opacity", 80) / 100f
         val widgetRounding = prefs.getInt("widget_rounding", 24)
         
         val baseColor = Color(widgetColorInt)
-        val finalColor = if (isGlass) baseColor.copy(alpha = 0.85f) else baseColor
+        // Применяем прозрачность
+        val finalColor = baseColor.copy(alpha = widgetOpacity)
         
         val showDate = prefs.getBoolean("widget_show_date", true)
         val showNowNext = prefs.getBoolean("widget_show_now_next", true)
@@ -64,30 +66,27 @@ class SchoolWidget : GlanceAppWidget() {
 
         val todayLessons = weekSchedule[currentDayStr] ?: emptyList()
         
-        var currentLessonName = "Свободное время"
-        var currentLessonTime = "Занятий сейчас нет"
-        var nextLessonName = "Нет уроков"
+        var currentLessonName = ""
+        var currentLessonTime = ""
+        var nextLessonName = ""
         var nextLessonTime = ""
         var statusText = "ОТДЫХ"
-        var hasLessonsToday = todayLessons.isNotEmpty()
 
         val currentMinutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
 
+        // Умный поиск текущего и следующего урока
         for (lesson in todayLessons) {
             try {
                 val timeParts = lesson[0].split("–", "-")
                 if (timeParts.size == 2) {
-                    val startParts = timeParts[0].trim().split(":")
-                    val endParts = timeParts[1].trim().split(":")
-                    
-                    val startMin = startParts[0].toInt() * 60 + startParts[1].toInt()
-                    val endMin = endParts[0].toInt() * 60 + endParts[1].toInt()
+                    val startMin = timeParts[0].trim().split(":")[0].toInt() * 60 + timeParts[0].trim().split(":")[1].toInt()
+                    val endMin = timeParts[1].trim().split(":")[0].toInt() * 60 + timeParts[1].trim().split(":")[1].toInt()
 
                     if (currentMinutes >= startMin && currentMinutes <= endMin) {
                         currentLessonName = lesson[1]
                         currentLessonTime = lesson[0]
                         statusText = "ИДЕТ УРОК"
-                    } else if (currentMinutes < startMin && nextLessonName == "Нет уроков") {
+                    } else if (currentMinutes < startMin && nextLessonName.isEmpty()) {
                         nextLessonName = lesson[1]
                         nextLessonTime = lesson[0]
                         val diff = startMin - currentMinutes
@@ -97,23 +96,22 @@ class SchoolWidget : GlanceAppWidget() {
             } catch (e: Exception) {}
         }
 
-        // Если все уроки на сегодня прошли
-        if (currentMinutes > (todayLessons.lastOrNull()?.let { 
-            try { it[0].split("–", "-")[1].trim().split(":")[0].toInt() * 60 + it[0].split("–", "-")[1].trim().split(":")[1].toInt() } catch(e: Exception) { 0 }
-        } ?: 0) && hasLessonsToday) {
-            statusText = "УРОКИ ЗАВЕРШЕНЫ"
-            nextLessonName = "Отдыхай!"
-        }
+        // Проверяем, закончились ли все уроки
+        val lastLessonEndMin = if (todayLessons.isNotEmpty()) {
+            try {
+                val lastParts = todayLessons.last()[0].split("–", "-")[1].trim().split(":")
+                lastParts[0].toInt() * 60 + lastParts[1].toInt()
+            } catch(e: Exception) { 0 }
+        } else 0
+
+        val isFinished = if (todayLessons.isEmpty()) true else currentMinutes > lastLessonEndMin
 
         provideContent {
             Column(
                 modifier = GlanceModifier
                     .fillMaxSize()
-                    // СНАЧАЛА ЦВЕТ ФОНА
                     .background(finalColor)
-                    // ПОТОМ СКРУГЛЕНИЕ УГЛОВ
                     .cornerRadius(widgetRounding.dp)
-                    // И КЛИК
                     .clickable(actionStartActivity(Intent(context, MainActivity::class.java)))
                     .padding(16.dp)
             ) {
@@ -125,21 +123,13 @@ class SchoolWidget : GlanceAppWidget() {
                     Spacer(modifier = GlanceModifier.height(12.dp))
                 }
                 
-                if (!hasLessonsToday || statusText == "УРОКИ ЗАВЕРШЕНЫ") {
+                // Если уроков нет или они все прошли
+                if (isFinished) {
                     Column(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "🎉",
-                            style = TextStyle(color = ColorProvider(Color.White), fontSize = 32.sp)
-                        )
+                        Text("🎉", style = TextStyle(color = ColorProvider(Color.White), fontSize = 32.sp))
                         Spacer(modifier = GlanceModifier.height(8.dp))
-                        Text(
-                            text = "На сегодня всё!",
-                            style = TextStyle(color = ColorProvider(Color.White), fontSize = titleSize, fontWeight = FontWeight.Bold)
-                        )
-                        Text(
-                            text = "Можно отдыхать",
-                            style = TextStyle(color = ColorProvider(Color.White.copy(alpha = 0.8f)), fontSize = subSize)
-                        )
+                        Text("На сегодня всё!", style = TextStyle(color = ColorProvider(Color.White), fontSize = titleSize, fontWeight = FontWeight.Bold))
+                        Text("Можно отдыхать", style = TextStyle(color = ColorProvider(Color.White.copy(alpha = 0.8f)), fontSize = subSize))
                     }
                 } else {
                     if (widgetType == "Следующий") {
@@ -195,12 +185,12 @@ class SchoolWidget : GlanceAppWidget() {
                                         style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold)
                                     )
                                     Text(
-                                        text = currentLessonName,
+                                        text = if (currentLessonName.isEmpty()) "Свободное время" else currentLessonName,
                                         style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold),
                                         maxLines = 1
                                     )
                                     Text(
-                                        text = currentLessonTime,
+                                        text = if (currentLessonTime.isEmpty()) "Занятий сейчас нет" else currentLessonTime,
                                         style = TextStyle(color = ColorProvider(Color.White.copy(alpha = 0.8f)), fontSize = subSize)
                                     )
                                     
@@ -211,7 +201,7 @@ class SchoolWidget : GlanceAppWidget() {
                                         style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold)
                                     )
                                     Text(
-                                        text = nextLessonName,
+                                        text = if (nextLessonName.isEmpty()) "Нет уроков" else nextLessonName,
                                         style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold),
                                         maxLines = 1
                                     )
