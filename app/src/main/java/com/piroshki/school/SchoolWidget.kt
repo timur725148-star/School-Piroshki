@@ -1,6 +1,7 @@
 package com.piroshki.school
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,7 +29,7 @@ class SchoolWidget : GlanceAppWidget() {
         
         val widgetColorInt = prefs.getInt("widget_color", android.graphics.Color.parseColor("#2CF287"))
         val isGlass = prefs.getBoolean("widget_glass", true)
-        val widgetRounding = prefs.getInt("widget_rounding", 24) // Загружаем скругление
+        val widgetRounding = prefs.getInt("widget_rounding", 24)
         
         val baseColor = Color(widgetColorInt)
         val finalColor = if (isGlass) baseColor.copy(alpha = 0.85f) else baseColor
@@ -107,9 +108,10 @@ class SchoolWidget : GlanceAppWidget() {
             Column(
                 modifier = GlanceModifier
                     .fillMaxSize()
-                    .background(finalColor)
-                    .cornerRadius(widgetRounding.dp) // Применяем скругление
-                    .clickable(actionStartActivity<MainActivity>()) // Открываем приложение по клику
+                    // ИСПРАВЛЕНО: Передаем скругление внутрь background
+                    .background(finalColor, cornerRadius = widgetRounding.dp)
+                    // ИСПРАВЛЕНО: Передаем Intent для клика
+                    .clickable(actionStartActivity(Intent(context, MainActivity::class.java)))
                     .padding(16.dp)
             ) {
                 if (showDate) {
@@ -121,7 +123,6 @@ class SchoolWidget : GlanceAppWidget() {
                 }
                 
                 if (!hasLessonsToday || statusText == "УРОКИ ЗАВЕРШЕНЫ") {
-                    // Красивый вид, если уроков нет
                     Column(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = "🎉",
@@ -139,7 +140,6 @@ class SchoolWidget : GlanceAppWidget() {
                     }
                 } else {
                     if (widgetType == "Следующий") {
-                        // Вид "Следующий урок" (одна колонка)
                         Column(modifier = GlanceModifier.fillMaxSize()) {
                             Text(
                                 text = if (statusText == "ИДЕТ УРОК") "СЕЙЧАС ИДЕТ" else "СЛЕДУЮЩИЙ УРОК",
@@ -161,7 +161,6 @@ class SchoolWidget : GlanceAppWidget() {
                             )
                         }
                     } else {
-                        // Вид "Классический" (две колонки)
                         Row(modifier = GlanceModifier.fillMaxSize()) {
                             Column(modifier = GlanceModifier.defaultWeight()) {
                                 Text(
