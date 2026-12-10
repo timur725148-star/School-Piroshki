@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -67,7 +68,7 @@ class MainActivity : ComponentActivity() {
         insetsController.isAppearanceLightNavigationBars = false
         insetsController.isAppearanceLightStatusBars = false
 
-        // ЗАПРАШИВАЕМ РАЗРЕШЕНИЕ НА БУДИЛЬНИКИ
+        // 1. Запрашиваем разрешение на ТОЧНЫЕ БУДИЛЬНИКИ
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
             if (!alarmManager.canScheduleExactAlarms()) {
@@ -78,10 +79,20 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        // 2. Запрашиваем разрешение на работу БЕЗ ОГРАНИЧЕНИЙ БАТАРЕИ
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+            if (!powerManager.isIgnoringBatteryOptimizations(packageName)) {
+                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                    data = Uri.parse("package:$packageName")
+                }
+                startActivity(intent)
+            }
+        }
+
         setContent {
             val prefs = getSharedPreferences("piroshki_prefs", Context.MODE_PRIVATE)
             
-            // ПРИНУДИТЕЛЬНЫЙ ЗАПУСК ОБНОВЛЕНИЯ ПРИ ВХОДЕ
             LaunchedEffect(Unit) {
                 val intent = Intent(this@MainActivity, SchoolWidgetReceiver::class.java)
                 sendBroadcast(intent)
@@ -517,7 +528,6 @@ fun SettingsScreen(
         SettingItem("Импорт уроков и настроек", "Загрузить резервную копию из JSON-файла", primaryColor, surfaceColor) { showInfoDialog = true }
         Spacer(modifier = Modifier.height(8.dp))
         
-        // НОВАЯ КНОПКА ТЕЛЕГРАМ
         SettingItem("Мой Telegram-канал", "Новости и обновления School Piroshki · @piroshkiwidget", primaryColor, surfaceColor) { 
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/piroshkiwidget"))
             context.startActivity(intent)
@@ -525,7 +535,6 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(32.dp))
         
-        // ВЕРСИЯ
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Text("Версия 1.0.1", color = SubTextColor, fontSize = 14.sp)
         }
