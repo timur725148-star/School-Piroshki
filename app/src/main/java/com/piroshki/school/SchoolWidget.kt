@@ -152,7 +152,7 @@ class SchoolWidget : GlanceAppWidget() {
                 modifier = GlanceModifier
                     .fillMaxSize()
                     .background(finalColor)
-                    .cornerRadius(widgetRounding.dp) // Применяем скругление на весь виджет
+                    .cornerRadius(widgetRounding.dp)
                     .clickable(actionStartActivity(Intent(context, MainActivity::class.java)))
                     .padding(16.dp)
             ) {
