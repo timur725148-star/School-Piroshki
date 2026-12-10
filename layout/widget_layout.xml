@@ -6,7 +6,6 @@
     android:orientation="vertical"
     android:padding="16dp">
 
-    <!-- Шапка -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -20,7 +19,7 @@
             android:textSize="12sp"
             android:textStyle="bold"
             android:text="СЛЕДУЮЩИЙ УРОК"/>
-        <!-- ВОТ ОНИ, СИСТЕМНЫЕ ЧАСЫ! -->
+        <!-- СИСТЕМНЫЕ ЧАСЫ -->
         <TextClock
             android:id="@+id/tv_header_clock"
             android:layout_width="wrap_content"
@@ -31,7 +30,6 @@
             android:format12Hour="EE · d MMM · HH:mm" />
     </LinearLayout>
 
-    <!-- Основной контент -->
     <LinearLayout
         android:id="@+id/ll_main_content"
         android:layout_width="match_parent"
@@ -40,7 +38,6 @@
         android:orientation="horizontal"
         android:layout_marginTop="12dp">
 
-        <!-- Левая часть (Слева) -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_weight="1"
@@ -91,7 +88,6 @@
                 android:text="ЧЕРЕЗ 15 МИН"/>
         </LinearLayout>
 
-        <!-- Правая панель -->
         <LinearLayout
             android:id="@+id/ll_right_panel"
             android:layout_width="0dp"
@@ -155,7 +151,6 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Точки внизу -->
     <LinearLayout
         android:id="@+id/ll_dots"
         android:layout_width="match_parent"
