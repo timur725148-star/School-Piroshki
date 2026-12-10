@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -45,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.glance.appwidget.updateAll
 import com.google.gson.JsonArray
@@ -68,7 +70,14 @@ class MainActivity : ComponentActivity() {
         insetsController.isAppearanceLightNavigationBars = false
         insetsController.isAppearanceLightStatusBars = false
 
-        // 1. Запрашиваем разрешение на ТОЧНЫЕ БУДИЛЬНИКИ
+        // 1. Запрашиваем разрешение на уведомления (для Android 13+)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 101)
+            }
+        }
+
+        // 2. Запрашиваем разрешение на ТОЧНЫЕ БУДИЛЬНИКИ
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
             if (!alarmManager.canScheduleExactAlarms()) {
@@ -79,7 +88,7 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // 2. Запрашиваем разрешение на работу БЕЗ ОГРАНИЧЕНИЙ БАТАРЕИ
+        // 3. Запрашиваем разрешение на работу БЕЗ ОГРАНИЧЕНИЙ БАТАРЕИ
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
             if (!powerManager.isIgnoringBatteryOptimizations(packageName)) {
@@ -88,6 +97,14 @@ class MainActivity : ComponentActivity() {
                 }
                 startActivity(intent)
             }
+        }
+
+        // 4. ЗАПУСКАЕМ СЕРВИС ТОЧНОГО ВРЕМЕНИ
+        val serviceIntent = Intent(this, WidgetUpdateService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(serviceIntent)
+        } else {
+            startService(serviceIntent)
         }
 
         setContent {
