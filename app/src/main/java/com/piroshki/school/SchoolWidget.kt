@@ -18,14 +18,12 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
+import com.google.gson.JsonParser
 import java.text.SimpleDateFormat
 import java.util.*
 
 class SchoolWidget : GlanceAppWidget() {
 
-    // УМНАЯ ФУНКЦИЯ: превращает "13:45" в минуты, игнорируя пробелы
     private fun parseTimeToMinutes(timeStr: String): Int {
         val cleaned = timeStr.replace(" ", "").replace("—", "-").replace("–", "-")
         val parts = cleaned.split(":")
@@ -42,9 +40,7 @@ class SchoolWidget : GlanceAppWidget() {
         val widgetColorInt = prefs.getInt("widget_color", android.graphics.Color.parseColor("#2CF287"))
         val widgetOpacity = prefs.getInt("widget_opacity", 80) / 100f
         val widgetRounding = prefs.getInt("widget_rounding", 24)
-        
-        val baseColor = Color(widgetColorInt)
-        val finalColor = baseColor.copy(alpha = widgetOpacity)
+        val finalColor = Color(widgetColorInt).copy(alpha = widgetOpacity)
         
         val showDate = prefs.getBoolean("widget_show_date", true)
         val showNowNext = prefs.getBoolean("widget_show_now_next", true)
@@ -57,62 +53,77 @@ class SchoolWidget : GlanceAppWidget() {
 
         val now = Calendar.getInstance()
         val dayOfWeek = now.get(Calendar.DAY_OF_WEEK)
-        val daysMap = mapOf(
-            Calendar.MONDAY to "Пн", Calendar.TUESDAY to "Вт", Calendar.WEDNESDAY to "Ср",
-            Calendar.THURSDAY to "Чт", Calendar.FRIDAY to "Пт", Calendar.SATURDAY to "Сб", Calendar.SUNDAY to "Вс"
-        )
-        val currentDayStr = daysMap[dayOfWeek] ?: "Пн"
+        
+        // Мапим день недели Android (1=Вс, 2=Пн...) в формат JSON (1=Пн... 7=Вс)
+        val dayNumStr = when(dayOfWeek) {
+            Calendar.MONDAY -> "1"
+            Calendar.TUESDAY -> "2"
+            Calendar.WEDNESDAY -> "3"
+            Calendar.THURSDAY -> "4"
+            Calendar.FRIDAY -> "5"
+            Calendar.SATURDAY -> "6"
+            Calendar.SUNDAY -> "7"
+            else -> "1"
+        }
 
         val dateFormat = SimpleDateFormat("EE · d MMM", Locale("ru"))
         val timeFormat = SimpleDateFormat("HH:mm", Locale("ru"))
         val topDate = dateFormat.format(now.time).uppercase() + " · " + timeFormat.format(now.time)
 
         val savedJson = prefs.getString("schedule_json", null)
-        val weekSchedule: Map<String, List<List<String>>> = if (savedJson != null) {
-            val type = object : TypeToken<Map<String, List<List<String>>>>() {}.type
-            Gson().fromJson(savedJson, type)
-        } else emptyMap()
-
-        val todayLessons = weekSchedule[currentDayStr] ?: emptyList()
-        
         var currentLessonName = ""
         var currentLessonTime = ""
         var nextLessonName = ""
         var nextLessonTime = ""
         var statusText = "ОТДЫХ"
-        var maxEndMin = 0 // Запоминаем конец самого последнего урока
+        var maxEndMin = 0
+        var hasLessons = false
 
         val currentMinutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
 
-        // Умный поиск текущего и следующего урока
-        for (lesson in todayLessons) {
-            val timeRange = lesson[0].replace(" ", "").replace("—", "-").replace("–", "-")
-            val parts = timeRange.split("-")
-            
-            if (parts.size == 2) {
-                val startMin = parseTimeToMinutes(parts[0])
-                val endMin = parseTimeToMinutes(parts[1])
+        try {
+            if (savedJson != null) {
+                val root = JsonParser.parseString(savedJson).asJsonObject
+                if (root.has("lessons")) {
+                    val lessonsObj = root.getAsJsonObject("lessons")
+                    if (lessonsObj.has(dayNumStr)) {
+                        val dayArray = lessonsObj.getAsJsonArray(dayNumStr)
+                        if (dayArray.size() > 0) hasLessons = true
 
-                // Находим самый поздний конец урока
-                if (endMin > maxEndMin) {
-                    maxEndMin = endMin
-                }
+                        for (element in dayArray) {
+                            if (element.isJsonArray) {
+                                val arr = element.asJsonArray
+                                if (arr.size() >= 2) {
+                                    val timeRange = arr[0].asString
+                                    val subjectName = arr[1].asString
 
-                if (currentMinutes >= startMin && currentMinutes <= endMin) {
-                    currentLessonName = lesson[1]
-                    currentLessonTime = lesson[0]
-                    statusText = "ИДЕТ УРОК"
-                } else if (currentMinutes < startMin && nextLessonName.isEmpty()) {
-                    nextLessonName = lesson[1]
-                    nextLessonTime = lesson[0]
-                    val diff = startMin - currentMinutes
-                    statusText = "ЧЕРЕЗ $diff МИН"
+                                    val parts = timeRange.replace(" ", "").replace("—", "-").replace("–", "-").split("-")
+                                    if (parts.size == 2) {
+                                        val startMin = parseTimeToMinutes(parts[0])
+                                        val endMin = parseTimeToMinutes(parts[1])
+
+                                        if (endMin > maxEndMin) maxEndMin = endMin
+
+                                        if (currentMinutes >= startMin && currentMinutes <= endMin) {
+                                            currentLessonName = subjectName
+                                            currentLessonTime = timeRange
+                                            statusText = "ИДЕТ УРОК"
+                                        } else if (currentMinutes < startMin && nextLessonName.isEmpty()) {
+                                            nextLessonName = subjectName
+                                            nextLessonTime = timeRange
+                                            val diff = startMin - currentMinutes
+                                            statusText = "ЧЕРЕЗ $diff МИН"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
-        }
+        } catch (e: Exception) {}
 
-        // Если уроков нет вообще, или время сейчас больше, чем конец последнего урока
-        val isFinished = todayLessons.isEmpty() || (currentMinutes > maxEndMin)
+        val isFinished = !hasLessons || (currentMinutes > maxEndMin && currentLessonName.isEmpty())
 
         provideContent {
             Column(
@@ -124,10 +135,7 @@ class SchoolWidget : GlanceAppWidget() {
                     .padding(16.dp)
             ) {
                 if (showDate) {
-                    Text(
-                        text = topDate,
-                        style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Medium)
-                    )
+                    Text(topDate, style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Medium))
                     Spacer(modifier = GlanceModifier.height(12.dp))
                 }
                 
@@ -141,81 +149,36 @@ class SchoolWidget : GlanceAppWidget() {
                 } else {
                     if (widgetType == "Следующий") {
                         Column(modifier = GlanceModifier.fillMaxSize()) {
-                            Text(
-                                text = if (statusText == "ИДЕТ УРОК") "СЕЙЧАС ИДЕТ" else "СЛЕДУЮЩИЙ УРОК",
-                                style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold)
-                            )
+                            Text(if (statusText == "ИДЕТ УРОК") "СЕЙЧАС ИДЕТ" else "СЛЕДУЮЩИЙ УРОК", style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold))
                             Spacer(modifier = GlanceModifier.height(4.dp))
-                            Text(
-                                text = if (statusText == "ИДЕТ УРОК") currentLessonName else nextLessonName,
-                                style = TextStyle(color = ColorProvider(Color.White), fontSize = titleSize, fontWeight = FontWeight.Bold)
-                            )
-                            Text(
-                                text = if (statusText == "ИДЕТ УРОК") currentLessonTime else nextLessonTime,
-                                style = TextStyle(color = ColorProvider(Color.White), fontSize = timeSize, fontWeight = FontWeight.Bold)
-                            )
+                            Text(if (statusText == "ИДЕТ УРОК") currentLessonName else nextLessonName, style = TextStyle(color = ColorProvider(Color.White), fontSize = titleSize, fontWeight = FontWeight.Bold))
+                            Text(if (statusText == "ИДЕТ УРОК") currentLessonTime else nextLessonTime, style = TextStyle(color = ColorProvider(Color.White), fontSize = timeSize, fontWeight = FontWeight.Bold))
                             Spacer(modifier = GlanceModifier.height(8.dp))
-                            Text(
-                                text = statusText,
-                                style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold)
-                            )
+                            Text(statusText, style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold))
                         }
                     } else {
                         Row(modifier = GlanceModifier.fillMaxSize()) {
                             Column(modifier = GlanceModifier.defaultWeight()) {
-                                Text(
-                                    text = if (statusText == "ИДЕТ УРОК") "СЕЙЧАС ИДЕТ" else "СЛЕДУЮЩИЙ УРОК",
-                                    style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold)
-                                )
+                                Text(if (statusText == "ИДЕТ УРОК") "СЕЙЧАС ИДЕТ" else "СЛЕДУЮЩИЙ УРОК", style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold))
                                 Spacer(modifier = GlanceModifier.height(4.dp))
-                                Text(
-                                    text = if (statusText == "ИДЕТ УРОК") currentLessonName else nextLessonName,
-                                    style = TextStyle(color = ColorProvider(Color.White), fontSize = titleSize, fontWeight = FontWeight.Bold),
-                                    maxLines = 2
-                                )
-                                Text(
-                                    text = if (statusText == "ИДЕТ УРОК") currentLessonTime else nextLessonTime,
-                                    style = TextStyle(color = ColorProvider(Color.White.copy(alpha = 0.8f)), fontSize = subSize)
-                                )
+                                Text(if (statusText == "ИДЕТ УРОК") currentLessonName else nextLessonName, style = TextStyle(color = ColorProvider(Color.White), fontSize = titleSize, fontWeight = FontWeight.Bold), maxLines = 2)
+                                Text(if (statusText == "ИДЕТ УРОК") currentLessonTime else nextLessonTime, style = TextStyle(color = ColorProvider(Color.White.copy(alpha = 0.8f)), fontSize = subSize))
                                 Spacer(modifier = GlanceModifier.height(8.dp))
-                                Text(
-                                    text = statusText,
-                                    style = TextStyle(color = ColorProvider(Color.White), fontSize = timeSize, fontWeight = FontWeight.Bold)
-                                )
+                                Text(statusText, style = TextStyle(color = ColorProvider(Color.White), fontSize = timeSize, fontWeight = FontWeight.Bold))
                             }
 
                             if (showNowNext) {
                                 Spacer(modifier = GlanceModifier.width(16.dp))
                                 Column(modifier = GlanceModifier.defaultWeight()) {
-                                    Text(
-                                        text = "● СЕЙЧАС",
-                                        style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold)
-                                    )
-                                    Text(
-                                        text = if (currentLessonName.isEmpty()) "Свободное время" else currentLessonName,
-                                        style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold),
-                                        maxLines = 1
-                                    )
-                                    Text(
-                                        text = if (currentLessonTime.isEmpty()) "Занятий сейчас нет" else currentLessonTime,
-                                        style = TextStyle(color = ColorProvider(Color.White.copy(alpha = 0.8f)), fontSize = subSize)
-                                    )
+                                    Text("● СЕЙЧАС", style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold))
+                                    Text(if (currentLessonName.isEmpty()) "Свободное время" else currentLessonName, style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold), maxLines = 1)
+                                    Text(if (currentLessonTime.isEmpty()) "Занятий сейчас нет" else currentLessonTime, style = TextStyle(color = ColorProvider(Color.White.copy(alpha = 0.8f)), fontSize = subSize))
                                     
                                     Spacer(modifier = GlanceModifier.height(12.dp))
                                     
-                                    Text(
-                                        text = "ДАЛЬШЕ",
-                                        style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold)
-                                    )
-                                    Text(
-                                        text = if (nextLessonName.isEmpty()) "Нет уроков" else nextLessonName,
-                                        style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold),
-                                        maxLines = 1
-                                    )
-                                    Text(
-                                        text = nextLessonTime,
-                                        style = TextStyle(color = ColorProvider(Color.White.copy(alpha = 0.8f)), fontSize = subSize)
-                                    )
+                                    Text("ДАЛЬШЕ", style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold))
+                                    Text(if (nextLessonName.isEmpty()) "Нет уроков" else nextLessonName, style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold), maxLines = 1)
+                                    Text(nextLessonTime, style = TextStyle(color = ColorProvider(Color.White.copy(alpha = 0.8f)), fontSize = subSize))
                                 }
                             }
                         }
