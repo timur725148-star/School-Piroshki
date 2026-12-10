@@ -195,7 +195,6 @@ fun MainScreen(
     }
 }
 
-// --- ЭКРАН РАСПИСАНИЯ ---
 @Composable
 fun ScheduleScreen(primaryColor: Color, surfaceColor: Color, compactCards: Boolean, cardRounding: String) {
     val context = LocalContext.current
@@ -338,7 +337,6 @@ fun ScheduleScreen(primaryColor: Color, surfaceColor: Color, compactCards: Boole
     }
 }
 
-// --- ЭКРАН ОБЗОР ---
 @Composable
 fun OverviewScreen(primaryColor: Color, surfaceColor: Color, compactCards: Boolean, cardRounding: String) {
     val shape = when(cardRounding) {
@@ -393,7 +391,6 @@ fun StatCard(value: String, label: String, surfaceColor: Color, shape: RoundedCo
     }
 }
 
-// --- ЭКРАН ВИДЖЕТ ---
 @Composable
 fun WidgetScreen(primaryColor: Color, surfaceColor: Color) {
     val context = LocalContext.current
@@ -434,7 +431,6 @@ fun WidgetScreen(primaryColor: Color, surfaceColor: Color) {
     }
 }
 
-// --- ЭКРАН НАСТРОЕК ---
 @Composable
 fun SettingsScreen(
     primaryColor: Color, bgColor: Color, surfaceColor: Color, winterMode: Boolean, animationsEnabled: Boolean,
@@ -673,10 +669,11 @@ fun SettingsScreen(
         var showNowNext by remember { mutableStateOf(prefs.getBoolean("widget_show_now_next", true)) }
         var showDate by remember { mutableStateOf(prefs.getBoolean("widget_show_date", true)) }
         var textSize by remember { mutableStateOf(prefs.getString("widget_text_size", "Обычный") ?: "Обычный") }
-        var isGlass by remember { mutableStateOf(prefs.getBoolean("widget_glass", true)) }
         var widgetType by remember { mutableStateOf(prefs.getString("widget_type", "Классический") ?: "Классический") }
         
-        // ДОБАВЛЕНО: ползунок скругления углов виджета
+        // НОВЫЙ ПАРАМЕТР ПРОЗРАЧНОСТИ ВИДЖЕТА
+        var widgetOpacity by remember { mutableStateOf(prefs.getInt("widget_opacity", 80).toFloat()) }
+        
         var widgetRounding by remember { mutableStateOf(prefs.getInt("widget_rounding", 24).toFloat()) }
 
         AlertDialog(
@@ -688,8 +685,9 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     Box(modifier = Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(16.dp)).background(surfaceColor)) {
                         Box(modifier = Modifier.fillMaxSize().padding(8.dp)) {
-                            // Отрисовка виджета с учетом скругления
-                            Box(modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(widgetRounding.dp)).background(if (isGlass) widgetColor.copy(alpha = 0.8f) else widgetColor)) {
+                            // Отрисовка виджета с учетом скругления и прозрачности
+                            val previewColor = widgetColor.copy(alpha = widgetOpacity / 100f)
+                            Box(modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(widgetRounding.dp)).background(previewColor)) {
                                 Column(modifier = Modifier.padding(12.dp)) {
                                     if (showDate) Text("• SCHOOL WIDGET", color = Color.White.copy(alpha=0.8f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     Spacer(modifier = Modifier.height(6.dp))
@@ -734,6 +732,12 @@ fun SettingsScreen(
                     Text("СКРУГЛЕНИЕ УГЛОВ ВИДЖЕТА", color = SubTextColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Text("${widgetRounding.toInt()} dp", color = TextColor, fontWeight = FontWeight.Bold)
                     Slider(value = widgetRounding, onValueChange = { widgetRounding = it }, valueRange = 0f..40f, colors = SliderDefaults.colors(thumbColor = widgetColor, activeTrackColor = widgetColor))
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    // НОВЫЙ ПОЛЗУНОК ПРОЗРАЧНОСТИ
+                    Text("ПРОЗРАЧНОСТЬ ВИДЖЕТА", color = SubTextColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("${widgetOpacity.toInt()}%", color = TextColor, fontWeight = FontWeight.Bold)
+                    Slider(value = widgetOpacity, onValueChange = { widgetOpacity = it }, valueRange = 20f..100f, colors = SliderDefaults.colors(thumbColor = widgetColor, activeTrackColor = widgetColor))
 
                     Spacer(modifier = Modifier.height(16.dp))
                     Text("АКЦЕНТНЫЙ ЦВЕТ", color = SubTextColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -782,13 +786,6 @@ fun SettingsScreen(
                     Text("Цвет: ${String.format("#%06X", 0xFFFFFF and widgetColor.toArgb())}", color = SubTextColor, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
 
                     Spacer(modifier = Modifier.height(16.dp))
-                    Text("ЭФФЕКТ ФОНА", color = SubTextColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text("Жидкое стекло", color = TextColor)
-                        Switch(checked = isGlass, onCheckedChange = { isGlass = it }, colors = SwitchDefaults.colors(checkedThumbColor = widgetColor))
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
                     Text("ЭЛЕМЕНТЫ ВИДЖЕТА", color = SubTextColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                         Text("Блок «Сейчас / Дальше»", color = TextColor)
@@ -817,10 +814,10 @@ fun SettingsScreen(
                         .putInt("widget_color", widgetColor.toArgb())
                         .putBoolean("widget_show_now_next", showNowNext)
                         .putBoolean("widget_show_date", showDate)
-                        .putBoolean("widget_glass", isGlass)
                         .putString("widget_text_size", textSize)
                         .putString("widget_type", widgetType)
-                        .putInt("widget_rounding", widgetRounding.toInt()) // Сохраняем скругление
+                        .putInt("widget_rounding", widgetRounding.toInt())
+                        .putInt("widget_opacity", widgetOpacity.toInt())
                         .apply()
                     
                     val scope = CoroutineScope(Dispatchers.Main)
