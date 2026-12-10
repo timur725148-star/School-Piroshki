@@ -40,21 +40,19 @@ class SchoolWidget : GlanceAppWidget() {
         val widgetColorInt = prefs.getInt("widget_color", android.graphics.Color.parseColor("#2CF287"))
         val widgetOpacity = prefs.getInt("widget_opacity", 80) / 100f
         val widgetRounding = prefs.getInt("widget_rounding", 24)
-        val finalColor = Color(widgetColorInt).copy(alpha = widgetOpacity)
         
-        val showDate = prefs.getBoolean("widget_show_date", true)
-        val showNowNext = prefs.getBoolean("widget_show_now_next", true)
-        val widgetTextSize = prefs.getString("widget_text_size", "Обычный") ?: "Обычный"
-        val widgetType = prefs.getString("widget_type", "Классический") ?: "Классический"
+        val finalColor = Color(widgetColorInt).copy(alpha = widgetOpacity)
+        val glassBorder = androidx.glance.unit.ColorProvider(Color.White.copy(alpha = 0.3f))
 
+        val widgetTextSize = prefs.getString("widget_text_size", "Обычный") ?: "Обычный"
+        
         val titleSize = if (widgetTextSize == "Крупный") 20.sp else if (widgetTextSize == "Маленький") 14.sp else 18.sp
-        val timeSize = if (widgetTextSize == "Крупный") 22.sp else if (widgetTextSize == "Маленький") 14.sp else 16.sp
+        val timeSize = if (widgetTextSize == "Крупный") 32.sp else if (widgetTextSize == "Маленький") 24.sp else 28.sp
         val subSize = if (widgetTextSize == "Крупный") 14.sp else if (widgetTextSize == "Маленький") 10.sp else 12.sp
 
         val now = Calendar.getInstance()
         val dayOfWeek = now.get(Calendar.DAY_OF_WEEK)
         
-        // Мапим день недели Android (1=Вс, 2=Пн...) в формат JSON (1=Пн... 7=Вс)
         val dayNumStr = when(dayOfWeek) {
             Calendar.MONDAY -> "1"
             Calendar.TUESDAY -> "2"
@@ -71,14 +69,16 @@ class SchoolWidget : GlanceAppWidget() {
         val topDate = dateFormat.format(now.time).uppercase() + " · " + timeFormat.format(now.time)
 
         val savedJson = prefs.getString("schedule_json", null)
+        
         var currentLessonName = ""
         var currentLessonTime = ""
+        var currentLessonEndMin = 0
+        var currentLessonIndex = -1
+        
         var nextLessonName = ""
         var nextLessonTime = ""
-        var statusText = "ОТДЫХ"
-        var maxEndMin = 0
-        var hasLessons = false
-
+        
+        var totalLessonsToday = 0
         val currentMinutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
 
         try {
@@ -88,32 +88,30 @@ class SchoolWidget : GlanceAppWidget() {
                     val lessonsObj = root.getAsJsonObject("lessons")
                     if (lessonsObj.has(dayNumStr)) {
                         val dayArray = lessonsObj.getAsJsonArray(dayNumStr)
-                        if (dayArray.size() > 0) hasLessons = true
+                        totalLessonsToday = dayArray.size()
 
-                        for (element in dayArray) {
-                            if (element.isJsonArray) {
-                                val arr = element.asJsonArray
-                                if (arr.size() >= 2) {
-                                    val timeRange = arr[0].asString
-                                    val subjectName = arr[1].asString
+                        for (i in 0 until totalLessonsToday) {
+                            val arr = dayArray[i].asJsonArray
+                            if (arr.size() >= 2) {
+                                val timeRange = arr[0].asString
+                                val subjectName = arr[1].asString
+                                val parts = timeRange.replace(" ", "").replace("—", "-").replace("–", "-").split("-")
+                                
+                                if (parts.size == 2) {
+                                    val startMin = parseTimeToMinutes(parts[0])
+                                    val endMin = parseTimeToMinutes(parts[1])
 
-                                    val parts = timeRange.replace(" ", "").replace("—", "-").replace("–", "-").split("-")
-                                    if (parts.size == 2) {
-                                        val startMin = parseTimeToMinutes(parts[0])
-                                        val endMin = parseTimeToMinutes(parts[1])
-
-                                        if (endMin > maxEndMin) maxEndMin = endMin
-
-                                        if (currentMinutes >= startMin && currentMinutes <= endMin) {
-                                            currentLessonName = subjectName
-                                            currentLessonTime = timeRange
-                                            statusText = "ИДЕТ УРОК"
-                                        } else if (currentMinutes < startMin && nextLessonName.isEmpty()) {
-                                            nextLessonName = subjectName
-                                            nextLessonTime = timeRange
-                                            val diff = startMin - currentMinutes
-                                            statusText = "ЧЕРЕЗ $diff МИН"
-                                        }
+                                    // Ищем текущий урок
+                                    if (currentMinutes >= startMin && currentMinutes <= endMin) {
+                                        currentLessonName = subjectName
+                                        currentLessonTime = timeRange
+                                        currentLessonEndMin = endMin
+                                        currentLessonIndex = i
+                                    }
+                                    // Ищем следующий урок
+                                    if (currentMinutes < startMin && nextLessonName.isEmpty()) {
+                                        nextLessonName = subjectName
+                                        nextLessonTime = timeRange
                                     }
                                 }
                             }
@@ -123,7 +121,9 @@ class SchoolWidget : GlanceAppWidget() {
             }
         } catch (e: Exception) {}
 
-        val isFinished = !hasLessons || (currentMinutes > maxEndMin && currentLessonName.isEmpty())
+        val isLessonNow = currentLessonName.isNotEmpty()
+        val hasNext = nextLessonName.isNotEmpty()
+        val isFinished = totalLessonsToday == 0 || (!isLessonNow && !hasNext)
 
         provideContent {
             Column(
@@ -131,15 +131,27 @@ class SchoolWidget : GlanceAppWidget() {
                     .fillMaxSize()
                     .background(finalColor)
                     .cornerRadius(widgetRounding.dp)
+                    .border(1.dp, glassBorder, cornerRadius = widgetRounding.dp)
                     .clickable(actionStartActivity(Intent(context, MainActivity::class.java)))
                     .padding(16.dp)
             ) {
-                if (showDate) {
-                    Text(topDate, style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Medium))
-                    Spacer(modifier = GlanceModifier.height(12.dp))
+                // --- ШАПКА ---
+                Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = if (isLessonNow) "ТЕКУЩЕЕ ЗАНЯТИЕ" else "СЛЕДУЮЩИЙ УРОК",
+                        style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold)
+                    )
+                    Spacer(modifier = GlanceModifier.defaultWeight())
+                    Text(
+                        text = topDate,
+                        style = TextStyle(color = ColorProvider(Color.White.copy(alpha = 0.8f)), fontSize = subSize)
+                    )
                 }
                 
+                Spacer(modifier = GlanceModifier.height(12.dp))
+
                 if (isFinished) {
+                    // --- ЕСЛИ УРОКОВ НЕТ ИЛИ ВСЁ ЗАКОНЧИЛОСЬ ---
                     Column(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                         Text("🎉", style = TextStyle(color = ColorProvider(Color.White), fontSize = 32.sp))
                         Spacer(modifier = GlanceModifier.height(8.dp))
@@ -147,40 +159,79 @@ class SchoolWidget : GlanceAppWidget() {
                         Text("Можно отдыхать", style = TextStyle(color = ColorProvider(Color.White.copy(alpha = 0.8f)), fontSize = subSize))
                     }
                 } else {
-                    if (widgetType == "Следующий") {
-                        Column(modifier = GlanceModifier.fillMaxSize()) {
-                            Text(if (statusText == "ИДЕТ УРОК") "СЕЙЧАС ИДЕТ" else "СЛЕДУЮЩИЙ УРОК", style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold))
+                    // --- ОСНОВНОЙ БЛОК ---
+                    Row(modifier = GlanceModifier.fillMaxSize()) {
+                        // ЛЕВАЯ КОЛОНКА (Текущий / Следующий)
+                        Column(modifier = GlanceModifier.defaultWeight()) {
+                            Text(
+                                text = if (isLessonNow) currentLessonName else nextLessonName,
+                                style = TextStyle(color = ColorProvider(Color.White), fontSize = titleSize, fontWeight = FontWeight.Bold),
+                                maxLines = 2
+                            )
+                            
                             Spacer(modifier = GlanceModifier.height(4.dp))
-                            Text(if (statusText == "ИДЕТ УРОК") currentLessonName else nextLessonName, style = TextStyle(color = ColorProvider(Color.White), fontSize = titleSize, fontWeight = FontWeight.Bold))
-                            Text(if (statusText == "ИДЕТ УРОК") currentLessonTime else nextLessonTime, style = TextStyle(color = ColorProvider(Color.White), fontSize = timeSize, fontWeight = FontWeight.Bold))
+                            
+                            Text(
+                                text = if (isLessonNow) currentLessonTime else nextLessonTime,
+                                style = TextStyle(color = ColorProvider(Color.White), fontSize = timeSize, fontWeight = FontWeight.Bold)
+                            )
+                            
                             Spacer(modifier = GlanceModifier.height(8.dp))
-                            Text(statusText, style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold))
-                        }
-                    } else {
-                        Row(modifier = GlanceModifier.fillMaxSize()) {
-                            Column(modifier = GlanceModifier.defaultWeight()) {
-                                Text(if (statusText == "ИДЕТ УРОК") "СЕЙЧАС ИДЕТ" else "СЛЕДУЮЩИЙ УРОК", style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold))
-                                Spacer(modifier = GlanceModifier.height(4.dp))
-                                Text(if (statusText == "ИДЕТ УРОК") currentLessonName else nextLessonName, style = TextStyle(color = ColorProvider(Color.White), fontSize = titleSize, fontWeight = FontWeight.Bold), maxLines = 2)
-                                Text(if (statusText == "ИДЕТ УРОК") currentLessonTime else nextLessonTime, style = TextStyle(color = ColorProvider(Color.White.copy(alpha = 0.8f)), fontSize = subSize))
-                                Spacer(modifier = GlanceModifier.height(8.dp))
-                                Text(statusText, style = TextStyle(color = ColorProvider(Color.White), fontSize = timeSize, fontWeight = FontWeight.Bold))
-                            }
-
-                            if (showNowNext) {
-                                Spacer(modifier = GlanceModifier.width(16.dp))
-                                Column(modifier = GlanceModifier.defaultWeight()) {
-                                    Text("● СЕЙЧАС", style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold))
-                                    Text(if (currentLessonName.isEmpty()) "Свободное время" else currentLessonName, style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold), maxLines = 1)
-                                    Text(if (currentLessonTime.isEmpty()) "Занятий сейчас нет" else currentLessonTime, style = TextStyle(color = ColorProvider(Color.White.copy(alpha = 0.8f)), fontSize = subSize))
-                                    
-                                    Spacer(modifier = GlanceModifier.height(12.dp))
-                                    
-                                    Text("ДАЛЬШЕ", style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold))
-                                    Text(if (nextLessonName.isEmpty()) "Нет уроков" else nextLessonName, style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold), maxLines = 1)
-                                    Text(nextLessonTime, style = TextStyle(color = ColorProvider(Color.White.copy(alpha = 0.8f)), fontSize = subSize))
+                            
+                            if (isLessonNow) {
+                                val remaining = currentLessonEndMin - currentMinutes
+                                Box(modifier = GlanceModifier.background(Color.Black.copy(alpha = 0.2f)).cornerRadius(12.dp).padding(horizontal = 8.dp, vertical = 4.dp)) {
+                                    Text(
+                                        text = "ОСТАЛОСЬ $remaining МИН",
+                                        style = TextStyle(color = ColorProvider(Color(0xFFFDE047)), fontSize = subSize, fontWeight = FontWeight.Bold)
+                                    )
                                 }
                             }
+                        }
+
+                        Spacer(modifier = GlanceModifier.width(16.dp))
+
+                        // ПРАВАЯ КОЛОНКА (Сейчас / Дальше)
+                        Column(modifier = GlanceModifier.defaultWeight()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(modifier = GlanceModifier.size(8.dp).cornerRadius(4.dp).background(Color(0xFFFDE047)))
+                                Spacer(modifier = GlanceModifier.width(6.dp))
+                                Text("СЕЙЧАС", style = TextStyle(color = ColorProvider(Color(0xFFFDE047)), fontSize = subSize, fontWeight = FontWeight.Bold))
+                            }
+                            
+                            Text(
+                                text = if (isLessonNow) currentLessonName else "Свободное время",
+                                style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold),
+                                maxLines = 1
+                            )
+                            if (isLessonNow) {
+                                val endTimeStr = timeFormat.format(Date(currentLessonEndMin.toLong() * 60 * 1000))
+                                Text("до $endTimeStr", style = TextStyle(color = ColorProvider(Color.White.copy(alpha = 0.8f)), fontSize = subSize))
+                            }
+                            
+                            if (hasNext) {
+                                Spacer(modifier = GlanceModifier.height(12.dp))
+                                Text("ДАЛЬШЕ", style = TextStyle(color = ColorProvider(Color(0xFFFDE047)), fontSize = subSize, fontWeight = FontWeight.Bold))
+                                Text(nextLessonName, style = TextStyle(color = ColorProvider(Color.White), fontSize = subSize, fontWeight = FontWeight.Bold), maxLines = 1)
+                                Text(nextLessonTime, style = TextStyle(color = ColorProvider(Color.White.copy(alpha = 0.8f)), fontSize = subSize))
+                            }
+                        }
+                    }
+                }
+                
+                // --- ТОЧКИ ВНИЗУ ---
+                if (!isFinished && totalLessonsToday > 0) {
+                    Spacer(modifier = GlanceModifier.height(8.dp))
+                    Row(
+                        modifier = GlanceModifier.fillMaxWidth().padding(top = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        for (i in 0 until totalLessonsToday) {
+                            val dotColor = if (i == currentLessonIndex) Color.White else Color.White.copy(alpha = 0.3f)
+                            Box(
+                                modifier = GlanceModifier.size(6.dp).cornerRadius(3.dp).background(dotColor).padding(horizontal = 2.dp)
+                            )
+                            Spacer(modifier = GlanceModifier.width(4.dp))
                         }
                     }
                 }
