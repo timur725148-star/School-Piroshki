@@ -22,6 +22,8 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <!-- ВОТ ЭТА СТРОКА ЗАСТАВИТ ВРЕМЯ ИДТИ -->
+                <action android:name="android.intent.action.TIME_TICK" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
