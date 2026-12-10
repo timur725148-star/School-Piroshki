@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
         insetsController.isAppearanceLightNavigationBars = false
         insetsController.isAppearanceLightStatusBars = false
 
-        // ЗАПРАШИВАЕМ РАЗРЕШЕНИЕ НА ТОЧНЫЕ БУДИЛЬНИКИ (ДЛЯ АВТО-ОБНОВЛЕНИЯ ВИДЖЕТА)
+        // Запрашиваем разрешение на будильники для точного времени
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
             if (!alarmManager.canScheduleExactAlarms()) {
@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val prefs = getSharedPreferences("piroshki_prefs", Context.MODE_PRIVATE)
             
-            // Обновляем виджет и ставим будильник при запуске
+            // Принудительно запускаем обновление виджета и ставим будильник при входе
             LaunchedEffect(Unit) {
                 val intent = Intent(this@MainActivity, SchoolWidgetReceiver::class.java)
                 sendBroadcast(intent)
@@ -226,7 +226,8 @@ fun ScheduleScreen(primaryColor: Color, surfaceColor: Color, compactCards: Boole
     val dayNumbers = listOf("1", "2", "3", "4", "5", "6", "7")
     val fullDays = mapOf("1" to "Понедельник", "2" to "Вторник", "3" to "Среда", "4" to "Четверг", "5" to "Пятница", "6" to "Суббота", "7" to "Воскресенье")
     
-    var selectedDayIndex by remember { mutableStateOf(2) }
+    // ИСПРАВЛЕНИЕ: Теперь по умолчанию всегда открывается Понедельник (индекс 0)
+    var selectedDayIndex by remember { mutableStateOf(0) }
 
     val weekSchedule = remember {
         val map = mutableStateMapOf<String, SnapshotStateList<Pair<String, String>>>()
@@ -276,7 +277,7 @@ fun ScheduleScreen(primaryColor: Color, surfaceColor: Color, compactCards: Boole
         root.add("widgetSettings", JsonObject())
 
         prefs.edit().putString("schedule_json", root.toString()).apply()
-        // Обновляем виджет через ресивер (чтобы он поставил будильник и обновился)
+        
         val intent = Intent(context, SchoolWidgetReceiver::class.java)
         context.sendBroadcast(intent)
     }
@@ -579,8 +580,6 @@ fun SettingsScreen(
                         else -> RoundedCornerShape(16.dp)
                     }
                     val previewPadding = if (localCompactCards) 8.dp else 16.dp
-                    
-                    // ИСПРАВЛЕНИЕ: Используем pickedColor для превью
                     val previewSurface = pickedColor.copy(alpha = if (localGlass) opacity / 100f else 1f)
 
                     Box(modifier = Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(16.dp)).background(bgColor).padding(8.dp)) {
@@ -868,7 +867,6 @@ fun SettingsScreen(
                         .putInt("widget_opacity", widgetOpacity.toInt())
                         .apply()
                     
-                    // Обновляем виджет через ресивер
                     val intent = Intent(context, SchoolWidgetReceiver::class.java)
                     context.sendBroadcast(intent)
                     
