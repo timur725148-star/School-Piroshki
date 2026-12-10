@@ -152,7 +152,7 @@ class SchoolWidget : GlanceAppWidget() {
                 modifier = GlanceModifier
                     .fillMaxSize()
                     .background(finalColor)
-                    .cornerRadius(widgetRounding.dp) // ПРИМЕНЯЕМ СКРУГЛЕНИЕ
+                    .cornerRadius(widgetRounding.dp) // Применяем скругление на весь виджет
                     .clickable(actionStartActivity(Intent(context, MainActivity::class.java)))
                     .padding(16.dp)
             ) {
@@ -177,9 +177,7 @@ class SchoolWidget : GlanceAppWidget() {
                         Text("На сегодня всё!", style = TextStyle(color = ColorProvider(Color.White), fontSize = titleSize, fontWeight = FontWeight.Bold))
                     }
                 } else {
-                    // ВОЗВРАЩАЕМ ЛОГИКУ ВИДА ВИДЖЕТА
                     if (widgetType == "Следующий") {
-                        // --- ВИД "СЛЕДУЮЩИЙ УРОК" (ОДНА КОЛОНКА) ---
                         Column(modifier = GlanceModifier.fillMaxSize()) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
@@ -226,7 +224,6 @@ class SchoolWidget : GlanceAppWidget() {
                             }
                         }
                     } else {
-                        // --- КЛАССИЧЕСКИЙ ВИД (ДВЕ КОЛОНКИ) ---
                         Row(modifier = GlanceModifier.fillMaxSize()) {
                             Column(modifier = GlanceModifier.defaultWeight().padding(end = 8.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -274,7 +271,6 @@ class SchoolWidget : GlanceAppWidget() {
                                 }
                             }
 
-                            // ПРАВАЯ КОЛОНКА (ВНУТРЕННЯЯ ПАНЕЛЬ)
                             Column(
                                 modifier = GlanceModifier.defaultWeight().fillMaxHeight().background(innerPanelColor).cornerRadius(16.dp).padding(12.dp)
                             ) {
@@ -309,7 +305,6 @@ class SchoolWidget : GlanceAppWidget() {
                     }
                 }
                 
-                // --- ТОЧКИ ВНИЗУ ---
                 if (!isFinished && totalLessonsToday > 0) {
                     Spacer(modifier = GlanceModifier.height(8.dp))
                     Row(
