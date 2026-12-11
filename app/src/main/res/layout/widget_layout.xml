@@ -4,157 +4,45 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
+    android:background="#2CF287"
     android:padding="16dp">
 
-    <LinearLayout
+    <TextClock
+        android:id="@+id/tv_clock"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal">
-        <TextView
-            android:id="@+id/tv_header_title"
-            android:layout_width="0dp"
-            android:layout_weight="1"
-            android:layout_height="wrap_content"
-            android:textColor="#FFFFFF"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            android:text="СЛЕДУЮЩИЙ УРОК"/>
-        <TextClock
-            android:id="@+id/tv_header_clock"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="#CCFFFFFF"
-            android:textSize="12sp"
-            android:format24Hour="EE · d MMM · HH:mm"
-            android:format12Hour="EE · d MMM · HH:mm" />
-    </LinearLayout>
+        android:textColor="#FFFFFF"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        android:format24Hour="EE · d MMM · HH:mm"
+        android:format12Hour="EE · d MMM · HH:mm" />
 
-    <LinearLayout
-        android:id="@+id/ll_main_content"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:orientation="horizontal"
-        android:layout_marginTop="12dp">
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_weight="1"
-            android:layout_height="match_parent"
-            android:orientation="vertical"
-            android:gravity="center_vertical">
-
-            <TextView
-                android:id="@+id/tv_emoji"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textSize="20sp"
-                android:text="📖"
-                android:visibility="gone"/>
-
-            <TextView
-                android:id="@+id/tv_subject"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="#FFFFFF"
-                android:textSize="18sp"
-                android:textStyle="bold"
-                android:text="Математика"
-                android:maxLines="1"
-                android:ellipsize="end"/>
-
-            <TextView
-                android:id="@+id/tv_time"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="#FFFFFF"
-                android:textSize="28sp"
-                android:textStyle="bold"
-                android:text="08:30 — 09:15"
-                android:layout_marginTop="4dp"/>
-
-            <TextView
-                android:id="@+id/tv_pill"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="#FDE047"
-                android:textSize="14sp"
-                android:textStyle="bold"
-                android:background="@drawable/pill_bg"
-                android:paddingHorizontal="10dp"
-                android:paddingVertical="4dp"
-                android:layout_marginTop="8dp"
-                android:text="ЧЕРЕЗ 15 МИН"/>
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/ll_right_panel"
-            android:layout_width="0dp"
-            android:layout_weight="1"
-            android:layout_height="match_parent"
-            android:orientation="vertical"
-            android:background="@drawable/panel_bg"
-            android:padding="12dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="#FDE047"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                android:text="● СЕЙЧАС" />
-
-            <TextView
-                android:id="@+id/tv_now_subject"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="#FFFFFF"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                android:text="Свободное время"
-                android:maxLines="1"
-                android:ellipsize="end"/>
-
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:background="#33FFFFFF"
-                android:layout_marginVertical="8dp"/>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="#FDE047"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                android:text="ДАЛЬШЕ" />
-
-            <TextView
-                android:id="@+id/tv_next_subject"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="#FFFFFF"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                android:text="Геометрия"
-                android:maxLines="1"
-                android:ellipsize="end"/>
-            
-            <TextView
-                android:id="@+id/tv_next_time"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="#CCFFFFFF"
-                android:textSize="12sp"
-                android:text="17:15 — 17:55"/>
-        </LinearLayout>
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/ll_dots"
-        android:layout_width="match_parent"
+    <TextView
+        android:id="@+id/tv_status"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center"
+        android:textColor="#FFFFFF"
+        android:textSize="12sp"
+        android:text="СЛЕДУЮЩИЙ УРОК"
         android:layout_marginTop="8dp"/>
+
+    <TextView
+        android:id="@+id/tv_subject"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textColor="#FFFFFF"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        android:text="Математика"
+        android:layout_marginTop="4dp"/>
+
+    <TextView
+        android:id="@+id/tv_time"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textColor="#FFFFFF"
+        android:textSize="24sp"
+        android:textStyle="bold"
+        android:text="08:30 — 09:15"
+        android:layout_marginTop="4dp"/>
 </LinearLayout>
